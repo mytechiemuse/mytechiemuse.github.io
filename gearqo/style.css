@@ -278,3 +278,16 @@ section h2{font-size:1.1rem;margin:0 0 12px;padding:9px 13px;background:#0d1526;
 .ft-err{margin:8px 0 0;color:#ff9c9c;font-weight:600}
 .gq-swatches{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .gq-sw{flex:1 1 104px;min-height:88px;border-radius:12px;padding:10px;display:flex;flex-direction:column;justify-content:flex-end;cursor:pointer;border:1px solid rgba(255,255,255,.18);font-weight:700;font-size:13px;word-break:break-all}
+
+/* homemakers welcome banner + everyday list tools (added with the Everyday/Homemakers batch) */
+.hw-banner{background:linear-gradient(135deg,rgba(244,167,187,.20),rgba(207,161,79,.16));border:1px solid rgba(244,167,187,.5);border-radius:16px;padding:20px 22px;margin:0 0 18px}
+.hw-banner h3{margin:0 0 6px;font-size:1.45rem;color:#ffd9a8}
+.hw-banner p{margin:0;color:#f3e3d3;font-size:15px;line-height:1.55}
+.xr{display:flex;align-items:center;gap:10px;padding:9px 12px;border:1px solid var(--b);border-radius:10px;margin-top:8px;background:rgba(255,255,255,.03)}
+.xr .xg{flex:1}
+.xr.done .xg{opacity:.55;text-decoration:line-through}
+.xdel{background:none;border:1px solid var(--b);color:#ff9c9c;border-radius:8px;padding:4px 10px;cursor:pointer;font:inherit}
+.badge{font-size:12.5px;font-weight:700;border:1px solid var(--b);border-radius:99px;padding:3px 10px;white-space:nowrap}
+.badge.ok{color:#8be89b}
+.badge.warn{color:#ffb86b}
+.badge.bad{color:#ff9c9c}
