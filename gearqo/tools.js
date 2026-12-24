@@ -207,6 +207,78 @@
     if (amount > cap) { amount = cap; capped = true; }
     return { days: Math.round(days * 100) / 100, amount: Math.round(amount * 100) / 100, eligible: true, capped: capped };
   };
+  /* ---------- HR & workers math (unit-tested) ---------- */
+  TV.dateOnly = function (iso) {
+    var p = String(iso || '').split('-');
+    if (p.length !== 3) return null;
+    var d = new Date(+p[0], +p[1] - 1, +p[2]);
+    return isNaN(d) ? null : d;
+  };
+  TV.isoOf = function (d) {
+    function p(n) { return ('0' + n).slice(-2); }
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  };
+  TV.dayCounts = function (fromIso, toIso, weekend) {
+    var a = TV.dateOnly(fromIso), b = TV.dateOnly(toIso);
+    if (!a || !b || b < a) return null;
+    var wk = {}, total = 0, work = 0;
+    (weekend || []).forEach(function (d) { wk[d] = true; });
+    var d = new Date(a.getTime());
+    while (d <= b) {
+      total++;
+      if (!wk[d.getDay()]) work++;
+      d.setDate(d.getDate() + 1);
+    }
+    return { total: total, working: work, weekendDays: total - work };
+  };
+  TV.addDays = function (iso, n) {
+    var d = TV.dateOnly(iso);
+    if (!d) return null;
+    d.setDate(d.getDate() + (parseInt(n, 10) || 0));
+    return TV.isoOf(d);
+  };
+  TV.shiftMinutes = function (start, end, breakMins) {
+    function mins(t) {
+      var p = String(t || '').split(':');
+      if (p.length < 2) return null;
+      var v = (+p[0]) * 60 + (+p[1]);
+      return isNaN(v) ? null : v;
+    }
+    var s = mins(start), e = mins(end);
+    if (s === null || e === null) return null;
+    var gross = e - s;
+    if (gross <= 0) gross += 1440;
+    var net = gross - (parseFloat(breakMins) || 0);
+    if (net < 0) net = 0;
+    return { gross: gross, net: net, hours: Math.round(net / 60 * 100) / 100 };
+  };
+  TV.overtime = function (rows) {
+    var th = 0, tp = 0, ok = false;
+    (rows || []).forEach(function (r) {
+      var hrs = parseFloat(r.hours) || 0, rate = parseFloat(r.rate) || 0, mult = parseFloat(r.mult) || 0;
+      if (hrs > 0 && rate > 0 && mult > 0) ok = true;
+      th += hrs; tp += hrs * rate * mult;
+    });
+    return ok ? { hours: Math.round(th * 100) / 100, pay: Math.round(tp * 100) / 100 } : null;
+  };
+  TV.salaryBreakdown = function (monthly, basicPct) {
+    if (!(monthly > 0) || !(basicPct > 0 && basicPct <= 100)) return null;
+    var basic = monthly * basicPct / 100, allow = monthly - basic;
+    function r2(x) { return Math.round(x * 100) / 100; }
+    return {
+      basic: r2(basic), allowances: r2(allow),
+      annualTotal: r2(monthly * 12), annualBasic: r2(basic * 12),
+      dailyBasic: r2(basic / 30), hourlyBasic: r2(basic / 30 / 8),
+      dailyTotal: r2(monthly / 30), hourlyTotal: r2(monthly / 30 / 8)
+    };
+  };
+  TV.attSummary = function (marks) {
+    var c = { P: 0, A: 0, L: 0, H: 0, W: 0, total: 0 };
+    (marks || []).forEach(function (m) { if (Object.prototype.hasOwnProperty.call(c, m)) { c[m]++; c.total++; } });
+    c.marked = c.P + c.A + c.L + c.H;
+    c.pct = c.marked > 0 ? Math.round(c.P / c.marked * 1000) / 10 : 0;
+    return c;
+  };
   TV.lateInterest = function (principal, ratePctPerYear, days) {
     if (!(principal > 0) || !(days > 0)) return null;
     var interest = principal * (ratePctPerYear || 0) / 100 * days / 365;
@@ -264,6 +336,41 @@
     (entries || []).forEach(function (e) { rows.push([esc(e.d), esc(e.t), esc(e.c), (parseFloat(e.a) || 0).toFixed(2)].join(',')); });
     return rows.join('\n');
   };
+  TV.rgbToCmyk = function (r, g, b) {
+    var R = r / 255, G = g / 255, B = b / 255;
+    var k = 1 - Math.max(R, G, B);
+    if (k >= 0.9999) return [0, 0, 0, 100];
+    var c = (1 - R - k) / (1 - k), m = (1 - G - k) / (1 - k), y = (1 - B - k) / (1 - k);
+    return [Math.round(c * 100), Math.round(m * 100), Math.round(y * 100), Math.round(k * 100)];
+  };
+  TV.cmykToRgb = function (c, m, y, k) {
+    var C = c / 100, M = m / 100, Y = y / 100, K = k / 100;
+    return [Math.round(255 * (1 - C) * (1 - K)), Math.round(255 * (1 - M) * (1 - K)), Math.round(255 * (1 - Y) * (1 - K))];
+  };
+  TV.hexToHsl = function (hex) {
+    var rgb = hexToRgb(hex), r = rgb[0] / 255, g = rgb[1] / 255, b = rgb[2] / 255;
+    var mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, hh = 0, s = 0, d = mx - mn;
+    if (d) {
+      s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+      if (mx === r) hh = (g - b) / d + (g < b ? 6 : 0);
+      else if (mx === g) hh = (b - r) / d + 2;
+      else hh = (r - g) / d + 4;
+      hh *= 60;
+    }
+    return [Math.round(hh), Math.round(s * 100), Math.round(l * 100)];
+  };
+  TV.harmonies = function (hex) {
+    var hsl = TV.hexToHsl(hex), H = hsl[0], S = hsl[1], L = hsl[2];
+    function c(hue, s, l) { return hslToHex(((hue % 360) + 360) % 360, s == null ? S : s, l == null ? L : l); }
+    return {
+      'Complementary': [hex.toLowerCase(), c(H + 180)],
+      'Analogous': [c(H - 30), hex.toLowerCase(), c(H + 30)],
+      'Triadic': [hex.toLowerCase(), c(H + 120), c(H + 240)],
+      'Split-complementary': [hex.toLowerCase(), c(H + 150), c(H + 210)],
+      'Monochrome': [c(H, S, Math.max(8, L - 30)), c(H, S, Math.max(8, L - 15)), hex.toLowerCase(), c(H, S, Math.min(92, L + 15)), c(H, S, Math.min(92, L + 30))]
+    };
+  };
+  TV.PAPER = { 'A0': [841, 1189], 'A1': [594, 841], 'A2': [420, 594], 'A3': [297, 420], 'A4': [210, 297], 'A5': [148, 210], 'A6': [105, 148], 'Letter': [215.9, 279.4], 'Legal': [215.9, 355.6], 'Tabloid': [279.4, 431.8] };
   if (typeof window !== 'undefined') window.TV = TV;
   if (typeof module !== 'undefined' && module.exports) module.exports = TV;
 
@@ -3208,6 +3315,609 @@
     }));
   }
 
+  /* ---------- HR & workers tools ---------- */
+  function fmtDateLong(iso) {
+    var d = TV.dateOnly(iso);
+    return d ? d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : '';
+  }
+  function hm(mins) {
+    mins = Math.round(mins);
+    var h = Math.floor(mins / 60), m = mins % 60;
+    return h + ' h ' + ('0' + m).slice(-2) + ' min';
+  }
+  function wkPicker(defaults) {
+    var wrap = h('div', { style: 'display:flex;flex-wrap:wrap;gap:8px' });
+    var names = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], boxes = [];
+    names.forEach(function (n, i) {
+      var lab = h('label', { style: 'display:inline-flex;align-items:center;gap:4px;font-size:14px' });
+      var cb = h('input', { type: 'checkbox' });
+      cb.checked = (defaults || []).indexOf(i) >= 0;
+      lab.appendChild(cb); lab.appendChild(document.createTextNode(n));
+      wrap.appendChild(lab); boxes.push(cb);
+    });
+    wrap.getWeekend = function () { var r = []; boxes.forEach(function (cb, i) { if (cb.checked) r.push(i); }); return r; };
+    return wrap;
+  }
+  function tWorkingDays(box) {
+    var out = res(box);
+    var d1 = h('input', { type: 'date' }), d2 = h('input', { type: 'date' });
+    var wk = wkPicker([0, 6]);
+    box.appendChild(field('From date', d1)); box.appendChild(field('To date', d2));
+    box.appendChild(field('Weekend days (tick your weekly off days)', wk));
+    box.appendChild(btn('Count working days', function () {
+      if (!d1.value || !d2.value) { out.textContent = 'Please pick both dates.'; return; }
+      var c = TV.dayCounts(d1.value, d2.value, wk.getWeekend());
+      if (!c) { out.textContent = 'The To date must be on or after the From date.'; return; }
+      lines(out, ['Total calendar days: ' + c.total, 'Working days: ' + c.working, 'Weekend / weekly-off days: ' + c.weekendDays]);
+    }));
+    out.textContent = 'Counts both the first and the last day. UAE weekends are Saturday and Sunday for most offices — tick Friday instead if that is your weekly off.';
+  }
+  function tNoticePeriod(box) {
+    var out = res(box);
+    var nd = h('input', { type: 'date' });
+    var days = num({ placeholder: 'Notice period in days', step: '1', value: '30' });
+    var mode = h('select');
+    ['Day after the notice date (usual)', 'Including the notice date'].forEach(function (o) { mode.appendChild(h('option', null, o)); });
+    box.appendChild(field('Date notice is given / resignation accepted', nd));
+    box.appendChild(field('Notice period (days — 30 is common in the UAE)', days));
+    box.appendChild(field('How the days are counted', mode));
+    box.appendChild(btn('Find my last working day', function () {
+      var n = parseInt(days.value, 10);
+      if (!nd.value || !(n > 0)) { out.textContent = 'Pick the notice date and enter the notice period in days.'; return; }
+      var last = TV.addDays(nd.value, mode.selectedIndex === 0 ? n : n - 1);
+      var ls = ['Last working day: ' + fmtDateLong(last)];
+      var today = TV.isoOf(new Date());
+      var diff = Math.round((TV.dateOnly(last) - TV.dateOnly(today)) / 86400000);
+      if (diff > 0) ls.push('That is ' + diff + ' calendar days from today (' + Math.floor(diff / 7) + ' weeks and ' + (diff % 7) + ' days).');
+      else if (diff === 0) ls.push('That is today.');
+      else ls.push('That date has already passed.');
+      ls.push('This counts calendar days, the way most UAE contracts count a notice period. If your contract counts working days instead, use the Working Days Calculator. Always confirm the final date with your HR in writing.');
+      lines(out, ls);
+    }));
+  }
+  function tShiftHours(box) {
+    var out = res(box);
+    var st = h('input', { type: 'time' }), en = h('input', { type: 'time' });
+    var brk = num({ placeholder: 'Break minutes (e.g. 60)', step: '1', value: '60' });
+    var per = num({ placeholder: 'Shifts like this per week', step: '1', value: '6' });
+    var rate = num({ placeholder: 'Hourly rate (optional)', step: 'any' });
+    box.appendChild(field('Shift start', st)); box.appendChild(field('Shift end (next day is fine for night shifts)', en));
+    box.appendChild(field('Unpaid break (minutes)', brk)); box.appendChild(field('Shifts per week', per)); box.appendChild(field('Hourly rate (optional — for pay)', rate));
+    box.appendChild(btn('Calculate shift hours', function () {
+      var r = TV.shiftMinutes(st.value, en.value, brk.value);
+      if (!r) { out.textContent = 'Please set both the start and end times.'; return; }
+      var n = Math.max(1, parseInt(per.value, 10) || 1);
+      var ls = ['Time at work (before break): ' + hm(r.gross), 'Paid time per shift: ' + hm(r.net) + ' (' + r.hours + ' hours)', 'Paid time per week (' + n + ' shifts): ' + hm(r.net * n) + ' (' + Math.round(r.hours * n * 100) / 100 + ' hours)'];
+      var rt = parseFloat(rate.value);
+      if (rt > 0) ls.push('Pay per shift: ' + fmt(r.hours * rt) + ' · Pay per week: ' + fmt(r.hours * n * rt));
+      lines(out, ls);
+    }));
+  }
+  function tOvertime(box) {
+    var out = res(box);
+    var rate = num({ placeholder: 'Your hourly rate', step: 'any' });
+    var sal = num({ placeholder: 'Monthly salary (optional — fills the hourly rate)', step: 'any' });
+    box.appendChild(field('Hourly rate', rate));
+    box.appendChild(field('…or monthly salary (hourly = salary ÷ 30 days ÷ 8 hours, the usual UAE payroll basis)', sal));
+    box.appendChild(btn('Use monthly salary', function () {
+      var s = parseFloat(sal.value);
+      if (!(s > 0)) { out.textContent = 'Enter your monthly salary first.'; return; }
+      rate.value = Math.round(s / 240 * 100) / 100;
+      out.textContent = 'Hourly rate set to ' + rate.value + ' — now enter your overtime hours below and tap Calculate.';
+    }));
+    var defs = [
+      ['Normal overtime hours (weekday, after hours)', '1.25'],
+      ['Rest-day / weekend overtime hours', '1.5'],
+      ['Night overtime hours', '1.5']
+    ];
+    var rows = [];
+    defs.forEach(function (d) {
+      var hrs = num({ placeholder: 'Hours', step: 'any', value: '0' });
+      var mult = num({ placeholder: 'Multiplier', step: 'any', value: d[1] });
+      box.appendChild(field(d[0] + ' — hours', hrs));
+      box.appendChild(field(d[0] + ' — pay multiplier (editable)', mult));
+      rows.push({ hrs: hrs, mult: mult, label: d[0] });
+    });
+    var cHrs = num({ placeholder: 'Hours', step: 'any', value: '0' });
+    var cMult = num({ placeholder: 'Multiplier', step: 'any', value: '1' });
+    box.appendChild(field('Any other overtime — hours', cHrs));
+    box.appendChild(field('Any other overtime — pay multiplier (editable)', cMult));
+    rows.push({ hrs: cHrs, mult: cMult, label: 'Other overtime' });
+    box.appendChild(btn('Calculate overtime pay', function () {
+      var rt = parseFloat(rate.value);
+      if (!(rt > 0)) { out.textContent = 'Enter your hourly rate (or use the monthly salary button above).'; return; }
+      var data = rows.map(function (r) { return { hours: r.hrs.value, rate: rt, mult: r.mult.value, label: r.label }; });
+      var t = TV.overtime(data);
+      if (!t) { out.textContent = 'Enter at least one row of overtime hours.'; return; }
+      var ls = data.filter(function (r) { return (parseFloat(r.hours) || 0) > 0; }).map(function (r) {
+        return r.label + ': ' + (parseFloat(r.hours) || 0) + ' h × ' + rt + ' × ' + (parseFloat(r.mult) || 0) + ' = ' + fmt((parseFloat(r.hours) || 0) * rt * (parseFloat(r.mult) || 0));
+      });
+      ls.push('Total overtime: ' + t.hours + ' hours');
+      ls.push('Total overtime pay: ' + fmt(t.pay));
+      ls.push('The 1.25× and 1.5× multipliers are the usual UAE Labour Law rates for overtime and rest-day/night work. Your contract or company policy controls the final figure — edit the multipliers to match it.');
+      lines(out, ls);
+    }));
+  }
+  function tSalaryBreakdown(box) {
+    var out = res(box);
+    var m = num({ placeholder: 'Total monthly salary', step: 'any', value: '8000' });
+    var bp = num({ placeholder: 'Basic salary % of total', step: 'any', value: '60' });
+    box.appendChild(field('Total monthly salary (full package)', m));
+    box.appendChild(field('Basic salary share (%) — from your contract; 60% is common in the UAE', bp));
+    box.appendChild(btn('Break it down', function () {
+      var b = TV.salaryBreakdown(parseFloat(m.value), parseFloat(bp.value));
+      if (!b) { out.textContent = 'Enter a monthly salary and a basic share between 1 and 100%.'; return; }
+      lines(out, [
+        'Basic salary (monthly): ' + fmt(b.basic),
+        'Allowances (monthly): ' + fmt(b.allowances),
+        'Per year — total: ' + fmt(b.annualTotal) + ' · basic: ' + fmt(b.annualBasic),
+        'Per day (÷ 30) — total: ' + fmt(b.dailyTotal) + ' · basic: ' + fmt(b.dailyBasic),
+        'Per hour (÷ 30 days, 8 hrs) — total: ' + fmt(b.hourlyTotal) + ' · basic: ' + fmt(b.hourlyBasic),
+        'End-of-service gratuity in the UAE is calculated on the BASIC salary — that is why the basic share matters. Estimate yours with the UAE Gratuity Calculator (in this section).'
+      ]);
+    }));
+  }
+  function tLeaveBalance(box) {
+    var out = res(box);
+    var ent = num({ placeholder: 'Annual leave entitlement (days)', step: 'any', value: '30' });
+    var taken = num({ placeholder: 'Days already taken this year', step: 'any', value: '0' });
+    var carry = num({ placeholder: 'Days carried over from last year', step: 'any', value: '0' });
+    var months = num({ placeholder: 'Months completed this year (optional — for accrual)', step: 'any' });
+    box.appendChild(field('Annual leave entitlement (days — 30 is the UAE standard after one year)', ent));
+    box.appendChild(field('Leave days already taken', taken));
+    box.appendChild(field('Carried over from last year (days)', carry));
+    box.appendChild(field('Months of this leave year completed (optional)', months));
+    box.appendChild(btn('Check my balance', function () {
+      var e = parseFloat(ent.value), t = parseFloat(taken.value) || 0, c = parseFloat(carry.value) || 0;
+      if (!(e > 0)) { out.textContent = 'Enter your annual entitlement.'; return; }
+      var ls = ['Total available this year: ' + fmt(e + c) + ' days (' + fmt(e) + ' entitlement + ' + fmt(c) + ' carried over)', 'Already taken: ' + fmt(t) + ' days', 'Balance remaining: ' + fmt(e + c - t) + ' days'];
+      var mo = parseFloat(months.value);
+      if (mo > 0) {
+        var acc = Math.round(e * Math.min(mo, 12) / 12 * 100) / 100;
+        ls.push('Accrued by now (' + mo + ' months): ' + fmt(acc) + ' days' + (c ? ' + ' + fmt(c) + ' carried over' : '') + ' — usable balance if your company releases leave only as it accrues: ' + fmt(Math.max(0, acc + c - t)) + ' days');
+      }
+      ls.push('Rules differ by company — some let you use the full year\u2019s leave in advance, others only what you have accrued. Your HR policy decides.');
+      lines(out, ls);
+    }));
+  }
+  function tLeavePlanner(box) {
+    var out = res(box);
+    var bal = num({ placeholder: 'Your current leave balance (days)', step: 'any', value: '20' });
+    var d1 = h('input', { type: 'date' }), d2 = h('input', { type: 'date' });
+    var hol = num({ placeholder: 'Public holidays inside those dates', step: '1', value: '0' });
+    var wk = wkPicker([0, 6]);
+    box.appendChild(field('Current leave balance (days)', bal));
+    box.appendChild(field('Leave starts', d1)); box.appendChild(field('Leave ends (last day away)', d2));
+    box.appendChild(field('Public holidays that fall inside the trip (days)', hol));
+    box.appendChild(field('Weekend days (your weekly off days)', wk));
+    box.appendChild(btn('Plan this leave', function () {
+      if (!d1.value || !d2.value) { out.textContent = 'Pick the start and end dates.'; return; }
+      var c = TV.dayCounts(d1.value, d2.value, wk.getWeekend());
+      if (!c) { out.textContent = 'The end date must be on or after the start date.'; return; }
+      var hdays = Math.max(0, parseInt(hol.value, 10) || 0);
+      var need = Math.max(0, c.working - hdays);
+      var b = parseFloat(bal.value) || 0;
+      var ls = ['Calendar days away: ' + c.total, 'Weekly-off days inside: ' + c.weekendDays, 'Public holidays deducted: ' + hdays, 'Leave days needed from your balance: ' + need, 'Balance after this leave: ' + fmt(b - need) + ' days'];
+      if (need > b) ls.push('Careful: this trip needs ' + need + ' days but your balance is ' + fmt(b) + ' — the extra ' + fmt(need - b) + ' days would be unpaid leave unless your company agrees otherwise.');
+      lines(out, ls);
+    }));
+  }
+  function tPayslip(box) {
+    var out = res(box);
+    var comp = txt({ placeholder: 'e.g. Al Noor Trading LLC' });
+    var emp = txt({ placeholder: 'e.g. Priya Kumar' });
+    var desig = txt({ placeholder: 'e.g. Sales Executive' });
+    var month = h('input', { type: 'month' });
+    var basic = num({ placeholder: 'Basic salary', step: 'any', value: '0' });
+    function moneyRow(labelText, ph) { var n = num({ placeholder: ph || '0', step: 'any', value: '0' }); box.appendChild(field(labelText, n)); return n; }
+    box.appendChild(field('Company name', comp)); box.appendChild(field('Employee name', emp)); box.appendChild(field('Designation', desig)); box.appendChild(field('Payslip month', month));
+    box.appendChild(field('Basic salary', basic));
+    var hra = moneyRow('Housing allowance', '0'), tra = moneyRow('Transport allowance', '0'), oth = moneyRow('Other allowances', '0');
+    var otp = moneyRow('Overtime pay', '0'), bon = moneyRow('Bonus / other earnings', '0');
+    var ded1 = moneyRow('Deduction — unpaid leave / absence', '0'), ded2 = moneyRow('Deduction — loan / advance recovery', '0'), ded3 = moneyRow('Deduction — other', '0');
+    box.appendChild(btn('Create payslip', function () {
+      function v(x) { return parseFloat(x.value) || 0; }
+      var earn = [['Basic salary', v(basic)], ['Housing allowance', v(hra)], ['Transport allowance', v(tra)], ['Other allowances', v(oth)], ['Overtime pay', v(otp)], ['Bonus / other earnings', v(bon)]];
+      var ded = [['Unpaid leave / absence', v(ded1)], ['Loan / advance recovery', v(ded2)], ['Other deductions', v(ded3)]];
+      var gross = earn.reduce(function (s, r) { return s + r[1]; }, 0);
+      var td = ded.reduce(function (s, r) { return s + r[1]; }, 0);
+      out.innerHTML = '';
+      var wrap = h('div', { style: 'background:#fff;color:#111;padding:18px;border-radius:10px' });
+      wrap.appendChild(h('h3', { style: 'margin:0 0 2px;color:#111' }, comp.value.trim() || 'Company'));
+      wrap.appendChild(h('p', { style: 'margin:0 0 10px;color:#333' }, 'Payslip — ' + (month.value || '') + (emp.value.trim() ? ' · ' + emp.value.trim() : '') + (desig.value.trim() ? ' · ' + desig.value.trim() : '')));
+      var tbl = h('table', { style: 'width:100%;border-collapse:collapse;font-size:14px;color:#111' });
+      function row(a, b, bold) {
+        var tr = h('tr');
+        tr.appendChild(h('td', { style: 'padding:5px 6px;border-bottom:1px solid #ccc' + (bold ? ';font-weight:700' : '') }, a));
+        tr.appendChild(h('td', { style: 'padding:5px 6px;border-bottom:1px solid #ccc;text-align:right' + (bold ? ';font-weight:700' : '') }, fmt(b)));
+        tbl.appendChild(tr);
+      }
+      earn.forEach(function (r) { if (r[1]) row(r[0], r[1]); });
+      row('Gross pay', gross, true);
+      ded.forEach(function (r) { if (r[1]) row(r[0], -r[1]); });
+      row('Total deductions', td, true);
+      row('NET PAY', gross - td, true);
+      wrap.appendChild(tbl);
+      wrap.appendChild(h('p', { style: 'margin:10px 0 0;color:#333;font-size:12px' }, 'Generated with Gearqo. This payslip is a simple statement of the figures entered — check them against your payroll records.'));
+      out.appendChild(wrap);
+    }));
+    box.appendChild(btn('Print / Save as PDF', function () { window.print(); }));
+    out.textContent = 'Fill the boxes and tap Create payslip, then Print to save it as a PDF.';
+  }
+  function tOfferLetter(box) {
+    var out = res(box);
+    var comp = txt({ placeholder: 'e.g. Al Noor Trading LLC' });
+    var cand = txt({ placeholder: 'e.g. Priya Kumar' });
+    var title = txt({ placeholder: 'e.g. Sales Executive' });
+    var loc = txt({ placeholder: 'e.g. Dubai, UAE' });
+    var start = h('input', { type: 'date' });
+    var sal = num({ placeholder: 'Total monthly salary', step: 'any' });
+    var bp = num({ placeholder: 'Basic salary % of total', step: 'any', value: '60' });
+    var prob = num({ placeholder: 'Probation period (months)', step: '1', value: '6' });
+    var notice = num({ placeholder: 'Notice period (days)', step: '1', value: '30' });
+    var leave = num({ placeholder: 'Annual leave (days)', step: '1', value: '30' });
+    var hr = txt({ placeholder: 'e.g. Fatima Al Mansoori, HR Manager' });
+    box.appendChild(field('Company name', comp)); box.appendChild(field('Candidate name', cand)); box.appendChild(field('Job title', title));
+    box.appendChild(field('Work location', loc)); box.appendChild(field('Joining date', start));
+    box.appendChild(field('Total monthly salary', sal)); box.appendChild(field('Basic salary (% of total)', bp));
+    box.appendChild(field('Probation (months)', prob)); box.appendChild(field('Notice period (days)', notice)); box.appendChild(field('Annual leave (days)', leave));
+    box.appendChild(field('Signed by (name & title)', hr));
+    box.appendChild(btn('Create offer letter', function () {
+      var s = parseFloat(sal.value), p = parseFloat(bp.value);
+      if (!comp.value.trim() || !cand.value.trim() || !title.value.trim() || !(s > 0)) { out.textContent = 'Fill at least the company, candidate, job title and salary.'; return; }
+      var basic = Math.round(s * (p > 0 && p <= 100 ? p : 60) / 100 * 100) / 100;
+      var L = [];
+      L.push(comp.value.trim());
+      L.push('');
+      L.push('Date: ' + new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }));
+      L.push('');
+      L.push('Dear ' + cand.value.trim() + ',');
+      L.push('');
+      L.push('We are pleased to offer you the position of ' + title.value.trim() + (loc.value.trim() ? ' at our ' + loc.value.trim() + ' office' : '') + '. The main terms of your employment are:');
+      L.push('');
+      L.push('• Joining date: ' + (start.value ? fmtDateLong(start.value) : 'to be agreed'));
+      L.push('• Monthly salary: ' + fmt(s) + ' in total, made up of a basic salary of ' + fmt(basic) + ' and allowances of ' + fmt(Math.round((s - basic) * 100) / 100) + '.');
+      L.push('• Probation: ' + (parseInt(prob.value, 10) || 0) + ' months from the joining date.');
+      L.push('• Annual leave: ' + (parseInt(leave.value, 10) || 0) + ' days per year.');
+      L.push('• Notice period: ' + (parseInt(notice.value, 10) || 0) + ' days from either side, as per the UAE Labour Law and your employment contract.');
+      L.push('');
+      L.push('This offer is subject to the terms of the employment contract, which you will sign on or before your joining date, and to verification of your documents.');
+      L.push('');
+      L.push('Please sign and return a copy of this letter to confirm your acceptance. We look forward to welcoming you to the team.');
+      L.push('');
+      L.push('For ' + comp.value.trim());
+      L.push(hr.value.trim() || 'HR Department');
+      L.push('');
+      L.push('Accepted: ______________________   Date: ____________');
+      L.push(cand.value.trim());
+      out.innerHTML = '';
+      var ta = h('textarea', { rows: '24', style: 'width:100%' });
+      ta.value = L.join('\n');
+      out.appendChild(ta);
+      out.appendChild(h('p', null, 'This is a generated template, not a legal document — have your HR or legal adviser review it before issuing. You can edit the text above before printing.'));
+    }));
+    box.appendChild(btn('Print / Save as PDF', function () { window.print(); }));
+  }
+  function tAttendanceRegister(box) {
+    var out = res(box);
+    var KEY = 'gearqo-attendance-register-v1', state = { employees: [], marks: {} };
+    try { var raw = JSON.parse(localStorage.getItem(KEY) || 'null'); if (raw && Array.isArray(raw.employees) && raw.marks) state = raw; } catch (e) {}
+    function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+    var month = h('input', { type: 'month' }); month.value = new Date().toISOString().slice(0, 7);
+    var nameIn = txt({ placeholder: 'Employee name — e.g. Priya Kumar' });
+    box.appendChild(field('Register month', month));
+    box.appendChild(field('Add employee', nameIn));
+    box.appendChild(btn('Add employee', function () {
+      var n = nameIn.value.trim();
+      if (!n) { out.textContent = 'Type an employee name first.'; return; }
+      if (state.employees.indexOf(n) >= 0) { out.textContent = n + ' is already on the list.'; return; }
+      state.employees.push(n); save(); nameIn.value = ''; render();
+    }));
+    month.addEventListener('change', render);
+    var btnRow = h('div');
+    btnRow.appendChild(btn('Download CSV (this month)', function () {
+      var dim = daysInMonth(), head = ['Employee'];
+      for (var d = 1; d <= dim; d++) head.push(String(d));
+      head.push('Present', 'Absent', 'Leave', 'Half day', 'Weekly off', 'Attendance %');
+      var rows = [head.join(',')];
+      state.employees.forEach(function (emp) {
+        var r = ['"' + emp.replace(/"/g, '""') + '"'], ms = [];
+        for (var d2 = 1; d2 <= dim; d2++) { var mk = state.marks[key(emp, d2)] || ''; ms.push(mk); r.push(mk); }
+        var s = TV.attSummary(ms);
+        r.push(s.P, s.A, s.L, s.H, s.W, s.pct + '%');
+        rows.push(r.join(','));
+      });
+      download('data:text/csv;charset=utf-8,' + encodeURIComponent(rows.join('\n')), 'attendance-register-' + month.value + '.csv');
+    }));
+    btnRow.appendChild(btn('Clear this month\u2019s marks', function () {
+      if (!window.confirm('Remove all attendance marks for ' + month.value + '? Employee names stay.')) return;
+      Object.keys(state.marks).forEach(function (k) { if (k.split('|')[1].slice(0, 7) === month.value) delete state.marks[k]; });
+      save(); render();
+    }));
+    btnRow.appendChild(btn('Clear all data', function () {
+      if (!window.confirm('Delete ALL attendance data (employees and marks) from this browser?')) return;
+      state = { employees: [], marks: {} }; save(); render();
+    }));
+    box.appendChild(btnRow);
+    function daysInMonth() { var p = month.value.split('-'); return new Date(+p[0], +p[1], 0).getDate(); }
+    function key(emp, d) { return emp + '|' + month.value + '-' + ('0' + d).slice(-2); }
+    function render() {
+      out.innerHTML = '';
+      if (!state.employees.length) { out.textContent = 'Add your first employee above. The register is saved only in this browser on this device — nothing is uploaded, and clearing browser data deletes it, so download a CSV for your records.'; return; }
+      var dim = daysInMonth();
+      var wrap = h('div', { style: 'overflow-x:auto' });
+      var tbl = h('table', { style: 'border-collapse:collapse;font-size:12px;white-space:nowrap' });
+      var head = h('tr');
+      head.appendChild(h('th', { style: 'padding:4px 6px;border-bottom:2px solid #cfa14f;text-align:left' }, 'Employee'));
+      for (var d = 1; d <= dim; d++) head.appendChild(h('th', { style: 'padding:4px 2px;border-bottom:2px solid #cfa14f' }, String(d)));
+      head.appendChild(h('th', { style: 'padding:4px 6px;border-bottom:2px solid #cfa14f' }, 'Attendance'));
+      tbl.appendChild(head);
+      state.employees.forEach(function (emp) {
+        var tr = h('tr');
+        var nameTd = h('td', { style: 'padding:4px 6px;border-bottom:1px solid #333' });
+        nameTd.appendChild(document.createTextNode(emp + ' '));
+        var del = h('button', { 'class': 'btn', type: 'button', style: 'padding:1px 7px;font-size:11px' }, '✕');
+        del.addEventListener('click', function () {
+          if (!window.confirm('Remove ' + emp + ' and all their marks?')) return;
+          state.employees = state.employees.filter(function (e) { return e !== emp; });
+          Object.keys(state.marks).forEach(function (k) { if (k.split('|')[0] === emp) delete state.marks[k]; });
+          save(); render();
+        });
+        nameTd.appendChild(del);
+        tr.appendChild(nameTd);
+        var pctTd = h('td', { style: 'padding:4px 6px;border-bottom:1px solid #333;font-weight:700' }, '');
+        for (var dd = 1; dd <= dim; dd++) {
+          (function (day) {
+            var td = h('td', { style: 'padding:2px 1px;border-bottom:1px solid #333' });
+            var sel = h('select', { style: 'font-size:11px;padding:1px 0;max-width:44px' });
+            ['', 'P', 'A', 'L', 'H', 'W'].forEach(function (o) { sel.appendChild(h('option', { value: o }, o || '–')); });
+            sel.value = state.marks[key(emp, day)] || '';
+            sel.addEventListener('change', function () {
+              if (sel.value) state.marks[key(emp, day)] = sel.value; else delete state.marks[key(emp, day)];
+              save();
+              var ms = [];
+              for (var x = 1; x <= dim; x++) ms.push(state.marks[key(emp, x)] || '');
+              var s = TV.attSummary(ms.filter(function (v) { return v; }));
+              pctTd.textContent = s.marked ? s.pct + '% (P' + s.P + ' A' + s.A + ' L' + s.L + ' H' + s.H + ')' : '';
+            });
+            td.appendChild(sel); tr.appendChild(td);
+          })(dd);
+        }
+        var ms0 = [];
+        for (var x0 = 1; x0 <= dim; x0++) { var mv = state.marks[key(emp, x0)]; if (mv) ms0.push(mv); }
+        var s0 = TV.attSummary(ms0);
+        pctTd.textContent = s0.marked ? s0.pct + '% (P' + s0.P + ' A' + s0.A + ' L' + s0.L + ' H' + s0.H + ')' : '';
+        tr.appendChild(pctTd);
+        tbl.appendChild(tr);
+      });
+      wrap.appendChild(tbl);
+      out.appendChild(wrap);
+      out.appendChild(h('p', null, 'P = Present · A = Absent · L = Leave · H = Half day · W = Weekly off. Attendance % = Present ÷ (Present + Absent + Leave + Half day); weekly-off days are not counted. Saved only in this browser — download the CSV for your records.'));
+    }
+    render();
+  }
+
+  /* ---------- designer batch 2 — A-to-Z pass (2026-12-24) ---------- */
+  function tCmyk(box) {
+    var out = res(box);
+    var col = h('input', { type: 'color', value: '#d4af37' });
+    var hexIn = txt({ value: '#D4AF37' });
+    var rIn = num({ value: 212, min: 0, max: 255 }), gIn = num({ value: 175, min: 0, max: 255 }), bIn = num({ value: 55, min: 0, max: 255 });
+    var cIn = num({ value: 0, min: 0, max: 100 }), mIn = num({ value: 18, min: 0, max: 100 }), yIn = num({ value: 74, min: 0, max: 100 }), kIn = num({ value: 17, min: 0, max: 100 });
+    var prev = h('div', { style: 'height:110px;border-radius:14px;background:#d4af37;margin:8px 0' });
+    var syncing = false;
+    function clamp(v, mx) { v = parseInt(v, 10); if (isNaN(v)) v = 0; return Math.max(0, Math.min(mx, v)); }
+    function show(rgb, cmyk) {
+      var hex = rgbToHex(rgb[0], rgb[1], rgb[2]);
+      prev.style.background = hex;
+      out.textContent = 'HEX ' + hex.toUpperCase() + ' · RGB ' + rgb.join(', ') + ' · CMYK ' + cmyk.join(', ') + '. Note: screen CMYK is a close approximation — for exact brand colours, ask your printer for a printed proof.';
+    }
+    function fromRgb() {
+      if (syncing) return; syncing = true;
+      var rgb = [clamp(rIn.value, 255), clamp(gIn.value, 255), clamp(bIn.value, 255)];
+      var cmyk = TV.rgbToCmyk(rgb[0], rgb[1], rgb[2]);
+      cIn.value = cmyk[0]; mIn.value = cmyk[1]; yIn.value = cmyk[2]; kIn.value = cmyk[3];
+      hexIn.value = rgbToHex(rgb[0], rgb[1], rgb[2]).toUpperCase(); col.value = rgbToHex(rgb[0], rgb[1], rgb[2]);
+      show(rgb, cmyk); syncing = false;
+    }
+    function fromCmyk() {
+      if (syncing) return; syncing = true;
+      var cmyk = [clamp(cIn.value, 100), clamp(mIn.value, 100), clamp(yIn.value, 100), clamp(kIn.value, 100)];
+      var rgb = TV.cmykToRgb(cmyk[0], cmyk[1], cmyk[2], cmyk[3]);
+      rIn.value = rgb[0]; gIn.value = rgb[1]; bIn.value = rgb[2];
+      hexIn.value = rgbToHex(rgb[0], rgb[1], rgb[2]).toUpperCase(); col.value = rgbToHex(rgb[0], rgb[1], rgb[2]);
+      show(rgb, cmyk); syncing = false;
+    }
+    [rIn, gIn, bIn].forEach(function (i) { i.addEventListener('input', fromRgb); });
+    [cIn, mIn, yIn, kIn].forEach(function (i) { i.addEventListener('input', fromCmyk); });
+    col.addEventListener('input', function () { var rgb = hexToRgb(col.value); rIn.value = rgb[0]; gIn.value = rgb[1]; bIn.value = rgb[2]; fromRgb(); });
+    hexIn.addEventListener('change', function () {
+      var v = hexIn.value.trim().replace(/^#/, '');
+      if (/^[0-9a-fA-F]{6}$/.test(v)) { var rgb = hexToRgb('#' + v); rIn.value = rgb[0]; gIn.value = rgb[1]; bIn.value = rgb[2]; fromRgb(); }
+    });
+    var row1 = h('div', { 'class': 'row' }); row1.appendChild(field('Pick a colour', col)); row1.appendChild(field('HEX', hexIn));
+    box.appendChild(row1);
+    var row2 = h('div', { 'class': 'row' }); row2.appendChild(field('Red (0–255)', rIn)); row2.appendChild(field('Green (0–255)', gIn)); row2.appendChild(field('Blue (0–255)', bIn));
+    box.appendChild(row2);
+    var row3 = h('div', { 'class': 'row' }); row3.appendChild(field('Cyan %', cIn)); row3.appendChild(field('Magenta %', mIn)); row3.appendChild(field('Yellow %', yIn)); row3.appendChild(field('Black (K) %', kIn));
+    box.appendChild(row3);
+    box.appendChild(prev);
+    var brow = h('div');
+    brow.appendChild(btn('Copy HEX', function () { copyText(hexIn.value.toUpperCase(), out, 'HEX copied.'); }));
+    brow.appendChild(btn('Copy CMYK', function () { copyText('cmyk(' + [cIn.value, mIn.value, yIn.value, kIn.value].join(', ') + ')', out, 'CMYK copied.'); }));
+    box.appendChild(brow);
+    fromRgb();
+  }
+
+  function tPaper(box) {
+    var out = res(box);
+    var sel = h('select');
+    Object.keys(TV.PAPER).forEach(function (n) { sel.appendChild(h('option', { value: n }, n)); });
+    sel.value = 'A4';
+    var landC = h('input', { type: 'checkbox' });
+    var landL = h('label', { style: 'display:flex;gap:8px;align-items:center;margin:6px 0' }); landL.appendChild(landC); landL.appendChild(document.createTextNode('Landscape (swap width and height)'));
+    var prev = h('div', { style: 'background:#2b3446;border:2px solid #e9c883;border-radius:6px;margin:10px auto;transition:all .2s' });
+    var table = h('div', { style: 'font-size:16px;line-height:1.9' });
+    function run() {
+      var mm = TV.PAPER[sel.value], w = mm[0], hh = mm[1];
+      if (landC.checked) { var t = w; w = hh; hh = t; }
+      var inch = function (v) { return (v / 25.4).toFixed(2); };
+      var cm = function (v) { return (v / 10).toFixed(1); };
+      var px = function (v, dpi) { return Math.round(v / 25.4 * dpi); };
+      table.innerHTML = '';
+      [['Millimetres', w + ' × ' + hh + ' mm'], ['Centimetres', cm(w) + ' × ' + cm(hh) + ' cm'], ['Inches', inch(w) + ' × ' + inch(hh) + ' in'],
+       ['Pixels at 72 DPI (screen)', px(w, 72) + ' × ' + px(hh, 72) + ' px'], ['Pixels at 150 DPI', px(w, 150) + ' × ' + px(hh, 150) + ' px'], ['Pixels at 300 DPI (print)', px(w, 300) + ' × ' + px(hh, 300) + ' px']
+      ].forEach(function (r) {
+        var d = h('div', { style: 'display:flex;justify-content:space-between;border-bottom:1px solid #232a38;padding:2px 0' });
+        d.appendChild(h('span', { style: 'color:#9aa7ba' }, r[0])); d.appendChild(h('strong', null, r[1])); table.appendChild(d);
+      });
+      var mx = Math.max(w, hh), sc = 250 / mx;
+      prev.style.width = Math.round(w * sc) + 'px'; prev.style.height = Math.round(hh * sc) + 'px';
+      out.textContent = sel.value + (landC.checked ? ' landscape' : ' portrait') + ': ' + w + ' × ' + hh + ' mm. For print, export at the 300 DPI pixel size.';
+    }
+    sel.addEventListener('change', run); landC.addEventListener('change', run);
+    box.appendChild(field('Paper size', sel)); box.appendChild(landL); box.appendChild(prev); box.appendChild(table);
+    run();
+  }
+
+  function tPlaceholder(box) {
+    var out = res(box);
+    var wIn = num({ value: 800, min: 1, max: 4000 }), hIn = num({ value: 450, min: 1, max: 4000 });
+    var bg = h('input', { type: 'color', value: '#3a6ea5' }), fg = h('input', { type: 'color', value: '#ffffff' });
+    var label = txt({ placeholder: 'Text (leave blank to show the size)' });
+    var cv = h('canvas', { style: 'max-width:100%;border-radius:12px;margin-top:10px' });
+    function clamp(v) { v = parseInt(v, 10); if (isNaN(v)) v = 100; return Math.max(1, Math.min(4000, v)); }
+    function render() {
+      var w = clamp(wIn.value), hh = clamp(hIn.value);
+      cv.width = w; cv.height = hh;
+      var cx = cv.getContext('2d');
+      cx.fillStyle = bg.value; cx.fillRect(0, 0, w, hh);
+      cx.strokeStyle = fg.value; cx.globalAlpha = 0.35; cx.lineWidth = Math.max(2, Math.min(w, hh) / 60);
+      cx.strokeRect(cx.lineWidth, cx.lineWidth, w - 2 * cx.lineWidth, hh - 2 * cx.lineWidth);
+      cx.beginPath(); cx.moveTo(0, 0); cx.lineTo(w, hh); cx.moveTo(w, 0); cx.lineTo(0, hh); cx.stroke();
+      cx.globalAlpha = 1; cx.fillStyle = fg.value; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+      var t = label.value.trim() || (w + ' × ' + hh);
+      var fs = Math.max(10, Math.min(w, hh) / 6);
+      cx.font = '700 ' + fs + 'px Arial, sans-serif';
+      while (cx.measureText(t).width > w * 0.88 && fs > 8) { fs -= 2; cx.font = '700 ' + fs + 'px Arial, sans-serif'; }
+      cx.fillText(t, w / 2, hh / 2);
+    }
+    [wIn, hIn, label].forEach(function (i) { i.addEventListener('input', render); });
+    [bg, fg].forEach(function (i) { i.addEventListener('input', render); });
+    var row = h('div', { 'class': 'row' }); row.appendChild(field('Width (px)', wIn)); row.appendChild(field('Height (px)', hIn));
+    box.appendChild(row);
+    var row2 = h('div', { 'class': 'row' }); row2.appendChild(field('Background', bg)); row2.appendChild(field('Text / lines', fg)); row2.appendChild(field('Text', label));
+    box.appendChild(row2);
+    box.appendChild(cv);
+    box.appendChild(btn('Download PNG', function () {
+      render();
+      download(cv.toDataURL('image/png'), 'placeholder-' + cv.width + 'x' + cv.height + '.png');
+      out.textContent = 'Placeholder saved: ' + cv.width + ' × ' + cv.height + ' px PNG.';
+    }));
+    render();
+    out.textContent = 'Design your placeholder, then download it as a PNG at full size.';
+  }
+
+  function tImgBase64(box) {
+    var out = res(box);
+    var file = h('input', { type: 'file', accept: 'image/*' });
+    var ta = area(6); ta.readOnly = true; ta.placeholder = 'The data URI appears here…';
+    var img = h('img', { style: 'max-width:100%;max-height:200px;border-radius:12px;display:none;margin-top:10px' });
+    var lastMime = '';
+    file.addEventListener('change', function () {
+      var f = file.files[0]; if (!f) return;
+      var rd = new FileReader();
+      rd.onload = function () {
+        var uri = String(rd.result || '');
+        ta.value = uri; lastMime = f.type || '';
+        img.src = uri; img.style.display = 'block';
+        out.textContent = f.name + ': file ' + TV.fmtBytes(f.size) + ' → data URI ' + TV.fmtBytes(uri.length) + ' (about a third bigger — that is normal for Base64). Paste it into an <img src>, a CSS background, or an email template.';
+      };
+      rd.readAsDataURL(f);
+    });
+    box.appendChild(field('Choose an image', file)); box.appendChild(img);
+    box.appendChild(field('Data URI (Base64)', ta));
+    var brow = h('div');
+    brow.appendChild(btn('Copy data URI', function () { if (!ta.value) { out.textContent = 'Choose an image first.'; return; } copyText(ta.value, out, 'Data URI copied — paste it where you need it.'); }));
+    brow.appendChild(btn('Download as .txt', function () { if (!ta.value) { out.textContent = 'Choose an image first.'; return; } download(URL.createObjectURL(new Blob([ta.value], { type: 'text/plain' })), 'image-base64.txt'); }));
+    box.appendChild(brow);
+    out.textContent = 'Your image is converted on your device only — nothing is uploaded.';
+  }
+
+  function tDuotone(box) {
+    var out = res(box);
+    var file = h('input', { type: 'file', accept: 'image/*' });
+    var sh = h('input', { type: 'color', value: '#1d3557' }), hi = h('input', { type: 'color', value: '#f4e3b2' });
+    var cv = h('canvas', { style: 'max-width:100%;border-radius:12px;margin-top:10px;display:none' });
+    var img = new Image(), loaded = false;
+    function render() {
+      if (!loaded || !img.naturalWidth) return;
+      var maxD = 1600, scale = Math.min(1, maxD / Math.max(img.naturalWidth, img.naturalHeight));
+      cv.width = Math.max(1, Math.round(img.naturalWidth * scale)); cv.height = Math.max(1, Math.round(img.naturalHeight * scale));
+      var cx = cv.getContext('2d');
+      cx.drawImage(img, 0, 0, cv.width, cv.height);
+      var id;
+      try { id = cx.getImageData(0, 0, cv.width, cv.height); } catch (e) { out.textContent = 'That image could not be read.'; return; }
+      var d = id.data, s = hexToRgb(sh.value), t2 = hexToRgb(hi.value), i, lum;
+      for (i = 0; i < d.length; i += 4) {
+        lum = (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255;
+        d[i] = s[0] + (t2[0] - s[0]) * lum;
+        d[i + 1] = s[1] + (t2[1] - s[1]) * lum;
+        d[i + 2] = s[2] + (t2[2] - s[2]) * lum;
+      }
+      cx.putImageData(id, 0, 0);
+      cv.style.display = 'block';
+      out.textContent = 'Duotone ready — ' + cv.width + ' × ' + cv.height + ' px. Change the two colours to restyle it, or download the PNG.';
+    }
+    file.addEventListener('change', function () {
+      var f = file.files[0]; if (!f) return;
+      if (img.src) URL.revokeObjectURL(img.src);
+      loaded = false;
+      img.onload = function () { loaded = true; render(); };
+      img.src = URL.createObjectURL(f);
+    });
+    sh.addEventListener('input', render); hi.addEventListener('input', render);
+    var row = h('div', { 'class': 'row' }); row.appendChild(field('Shadow colour (dark parts)', sh)); row.appendChild(field('Highlight colour (bright parts)', hi));
+    box.appendChild(field('Choose a photo', file)); box.appendChild(row); box.appendChild(cv);
+    box.appendChild(btn('Download PNG', function () {
+      if (!loaded) { out.textContent = 'Choose a photo first.'; return; }
+      render();
+      download(cv.toDataURL('image/png'), 'duotone.png');
+    }));
+    out.textContent = 'Choose a photo — it is restyled on your device only, never uploaded.';
+  }
+
+  function tHarmonies(box) {
+    var out = res(box);
+    var col = h('input', { type: 'color', value: '#d4af37' });
+    var hexIn = txt({ value: '#D4AF37' });
+    var wrap = h('div');
+    function render() {
+      var hex = col.value;
+      wrap.innerHTML = '';
+      var H = TV.harmonies(hex);
+      Object.keys(H).forEach(function (name) {
+        wrap.appendChild(h('h4', { style: 'margin:14px 0 6px' }, name));
+        var row = h('div', { 'class': 'gq-swatches' });
+        H[name].forEach(function (hx) {
+          var d = swatchEl(hx);
+          d.addEventListener('click', function () { copyText(hx.toUpperCase(), out); });
+          row.appendChild(d);
+        });
+        wrap.appendChild(row);
+      });
+      out.textContent = 'Tap any colour to copy its HEX code.';
+    }
+    col.addEventListener('input', function () { hexIn.value = col.value.toUpperCase(); render(); });
+    hexIn.addEventListener('change', function () {
+      var v = hexIn.value.trim().replace(/^#/, '');
+      if (/^[0-9a-fA-F]{6}$/.test(v)) { col.value = '#' + v.toLowerCase(); render(); }
+    });
+    var row = h('div', { 'class': 'row' }); row.appendChild(field('Base colour', col)); row.appendChild(field('HEX', hexIn));
+    box.appendChild(row); box.appendChild(wrap);
+    render();
+  }
+
   /* ---------- dispatch ---------- */
   var BUILDERS = {
     'word-counter': tWordCounter, 'character-counter': tCharCounter, 'text-case-converter': tCase,
@@ -3225,8 +3935,9 @@
     'image-to-pdf': tImgToPdf, 'pdf-to-image': tPdfToImg,
     'calendar': tCalendar, 'translator': tTranslator, 'currency-converter': tCurrency, 'country-capital-finder': tCapital,
     'concrete-mix-calculator': tConcreteMix, 'brick-calculator': tBrick, 'concrete-volume-calculator': tConcreteVol, 'steel-weight-calculator': tSteelWeight, 'tile-calculator': tTiles, 'ohms-law-calculator': tOhmsLaw, 'voltage-drop-calculator': tVoltageDrop, 'power-converter': tPowerConvert, 'torque-converter': tTorque,
-    'color-palette-generator': tPalette, 'gradient-generator': tGradient, 'contrast-checker': tContrast, 'aspect-ratio-calculator': tAspect, 'image-color-picker': tImgColorPicker, 'lorem-ipsum-generator': tLorem, 'px-to-rem-converter': tPxRem, 'box-shadow-generator': tShadow, 'file-transfer': tFileTransfer, 'photo-palette': tPhotoPalette, 'svg-optimizer': tSvgOptimizer, 'favicon-generator': tFavicon, 'pattern-generator': tPattern, 'type-scale-calculator': tTypeScale, 'tints-and-shades': tTintsShades, 'border-radius-generator': tRadius, 'svg-to-png': tSvgToPng,
+    'color-palette-generator': tPalette, 'gradient-generator': tGradient, 'contrast-checker': tContrast, 'aspect-ratio-calculator': tAspect, 'image-color-picker': tImgColorPicker, 'lorem-ipsum-generator': tLorem, 'px-to-rem-converter': tPxRem, 'box-shadow-generator': tShadow, 'file-transfer': tFileTransfer, 'photo-palette': tPhotoPalette, 'svg-optimizer': tSvgOptimizer, 'favicon-generator': tFavicon, 'pattern-generator': tPattern, 'type-scale-calculator': tTypeScale, 'tints-and-shades': tTintsShades, 'border-radius-generator': tRadius, 'svg-to-png': tSvgToPng, 'cmyk-converter': tCmyk, 'paper-sizes': tPaper, 'placeholder-image': tPlaceholder, 'image-to-base64': tImgBase64, 'duotone-maker': tDuotone, 'color-harmonies': tHarmonies,
     'uuid-generator': tUuid, 'timestamp-converter': tTimestamp, 'resume-builder': tResume, 'cover-letter-generator': tCoverLetter, 'salary-converter': tSalary, 'date-calculator': tDateCalc,
+    'attendance-register': tAttendanceRegister, 'payslip-generator': tPayslip, 'offer-letter-generator': tOfferLetter, 'working-days-calculator': tWorkingDays, 'notice-period-calculator': tNoticePeriod, 'leave-balance-calculator': tLeaveBalance, 'leave-days-planner': tLeavePlanner, 'overtime-calculator': tOvertime, 'shift-hours-calculator': tShiftHours, 'salary-breakdown': tSalaryBreakdown,
     'gpa-calculator': tGpa, 'study-timer': tStudyTimer, 'quadratic-solver': tQuadratic, 'roman-numeral-converter': tRoman, 'gst-vat-calculator': tGst, 'profit-margin-calculator': tMargin, 'break-even-calculator': tBreakeven, 'invoice-generator': tInvoice, 'quotation-maker': tQuotation, 'receipt-maker': tReceipt, 'business-loan-calculator': tBizLoan, 'uae-gratuity-calculator': tGratuity, 'late-payment-calculator': tLatePay, 'expense-tracker': tExpenses, 'discount-tax-calculator': tDiscountTax, 'roi-calculator': tRoi, 'day-rate-calculator': tDayRate, 'golden-hour-calculator': tGoldenHour, 'depth-of-field-calculator': tDof, 'print-size-calculator': tPrintSize, 'rule-500-calculator': t500Rule,
     'youtube-money-calculator': tYtMoney, 'hashtag-generator': tHashtags, 'video-file-size-calculator': tVideoSize, 'upload-time-calculator': tUploadTime, 'slow-motion-calculator': tSlowMo, 'film-storage-calculator': tFilmStorage, 'call-sheet-generator': tCallSheet, 'shot-list-generator': tShotList,
     'document-scanner': tScanner, 'notes': tNotes, 'code-snippets': tSnippets, 'document-redaction': tRedact,
