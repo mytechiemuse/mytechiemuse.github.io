@@ -434,6 +434,56 @@
     }
   };
 
+
+  /* ---------- mechanical (HVAC duct + water pipe) math (pure, unit-tested) ---------- */
+  TV.mech = {
+    RHO: 1.204,   /* standard air density, kg/m3 */
+    NU: 1.516e-5, /* air kinematic viscosity, m2/s */
+    EPS: 9.14e-5, /* galvanised steel roughness, m (0.0003 ft) */
+    colebrook: function (re, rr) {
+      if (!(re > 0)) return 0.02;
+      var f = Math.pow(-1.8 * Math.log10(Math.pow(rr / 3.7, 1.11) + 6.9 / re), -2); /* Haaland seed */
+      for (var i = 0; i < 12; i++) {
+        var g = -2 * Math.log10(rr / 3.7 + 2.51 / (re * Math.sqrt(f)));
+        var nf = 1 / (g * g);
+        if (Math.abs(nf - f) < 1e-10) { f = nf; break; }
+        f = nf;
+      }
+      return f;
+    },
+    ductVel: function (q, d) { return q / (Math.PI * d * d / 4); },
+    ductPaPerM: function (q, d) {
+      var v = TV.mech.ductVel(q, d), re = v * d / TV.mech.NU;
+      var f = TV.mech.colebrook(re, TV.mech.EPS / d);
+      return f / d * TV.mech.RHO * v * v / 2;
+    },
+    ductDiaVel: function (q, v) { return Math.sqrt(4 * q / (Math.PI * v)); },
+    ductDiaFric: function (q, target) {
+      var lo = 0.02, hi = 3.0;
+      if (TV.mech.ductPaPerM(q, hi) > target) return hi;
+      if (TV.mech.ductPaPerM(q, lo) < target) return lo;
+      for (var i = 0; i < 60; i++) {
+        var mid = (lo + hi) / 2;
+        if (TV.mech.ductPaPerM(q, mid) > target) lo = mid; else hi = mid;
+      }
+      return (lo + hi) / 2;
+    },
+    huebscher: function (a, b) { return 1.30 * Math.pow(a * b, 0.625) / Math.pow(a + b, 0.25); },
+    rectOther: function (de, a) {
+      var lo = a * 0.05, hi = a * 60;
+      for (var i = 0; i < 60; i++) {
+        var mid = (lo + hi) / 2;
+        if (TV.mech.huebscher(a, mid) < de) lo = mid; else hi = mid;
+      }
+      return (lo + hi) / 2;
+    },
+    /* NPS label, DN, Schedule 40 inside diameter (inches) — published standard table */
+    SCH40: [['1/2', 15, 0.622], ['3/4', 20, 0.824], ['1', 25, 1.049], ['1 1/4', 32, 1.380], ['1 1/2', 40, 1.610], ['2', 50, 2.067], ['2 1/2', 65, 2.469], ['3', 80, 3.068], ['3 1/2', 90, 3.548], ['4', 100, 4.026], ['5', 125, 5.047], ['6', 150, 6.065], ['8', 200, 7.981]],
+    pipeVel: function (q, d) { return q / (Math.PI * d * d / 4); },
+    pipeDiaVel: function (q, v) { return Math.sqrt(4 * q / (Math.PI * v)); },
+    hazen: function (q, d, C) { return 10.67 * Math.pow(q, 1.852) / (Math.pow(C, 1.852) * Math.pow(d, 4.87)); } /* head loss, m of head per m of pipe */
+  };
+
   if (typeof window !== 'undefined') window.TV = TV;
   if (typeof module !== 'undefined' && module.exports) module.exports = TV;
 
@@ -1306,6 +1356,19 @@
   }
 
   function lines(out, arr) { out.innerHTML=''; arr.forEach(function(t){ out.appendChild(h('p',null,t)); }); }
+  function tblRes(out, headers, rows) {
+    var t = h('table', { style: 'border-collapse:collapse;width:100%;margin-top:8px;font-size:.92rem' });
+    var tr = h('tr');
+    headers.forEach(function (x) { tr.appendChild(h('th', { style: 'border:1px solid #22304f;background:#0b1120;color:#9aa7ba;padding:6px 8px;text-align:left;font-weight:600' }, x)); });
+    t.appendChild(tr);
+    rows.forEach(function (r) {
+      var tr2 = h('tr');
+      r.forEach(function (c) { tr2.appendChild(h('td', { style: 'border:1px solid #22304f;padding:6px 8px;color:#eef2ff' }, c)); });
+      t.appendChild(tr2);
+    });
+    out.appendChild(t);
+    return t;
+  }
   function tConcreteMix(box) {
     var out = res(box);
     var vol = num({ placeholder: 'Wet volume', step: 'any', value: '1' });
@@ -5755,6 +5818,111 @@
       lines(out, arr);
     }));
   }
+  function tDuctSize(box) {
+    var out = res(box);
+    var Q = num({ step: 'any', value: '1000' });
+    var qU = selOf([['cfm', 'CFM'], ['m3h', 'm\u00B3/h'], ['ls', 'L/s']], 'cfm');
+    var method = selOf([['fric', 'Friction rate \u2014 equal friction'], ['vel', 'Velocity']], 'fric');
+    var FR = num({ step: 'any', value: '0.1' }), VE = num({ step: 'any', value: '1200' });
+    var frU = selOf([['inwg', 'in. wg / 100 ft'], ['pam', 'Pa / m']], 'inwg');
+    var veU = selOf([['fpm', 'FPM (ft/min)'], ['ms', 'm/s']], 'fpm');
+    var RS = num({ step: 'any', value: '12' });
+    var rsU = selOf([['in', 'inches'], ['mm', 'mm']], 'in');
+    var gF = field('Friction rate', FR), gFU = field('Friction unit', frU);
+    var gV = field('Design velocity', VE), gVU = field('Velocity unit', veU);
+    function show() {
+      var f = method.value === 'fric';
+      gF.style.display = f ? '' : 'none'; gFU.style.display = f ? '' : 'none';
+      gV.style.display = f ? 'none' : ''; gVU.style.display = f ? 'none' : '';
+    }
+    method.addEventListener('change', show);
+    box.appendChild(field('Airflow', Q)); box.appendChild(field('Airflow unit', qU));
+    box.appendChild(field('Sizing method', method));
+    [gF, gFU, gV, gVU].forEach(function (x) { box.appendChild(x); });
+    box.appendChild(field('Rectangular duct \u2014 one side you want to use', RS)); box.appendChild(field('Side unit', rsU));
+    show();
+    box.appendChild(btn('Calculate duct size', function () {
+      var q = parseFloat(Q.value);
+      if (!(q > 0)) { out.textContent = 'Please enter the airflow.'; return; }
+      var qs = qU.value === 'cfm' ? q * 0.000471947 : qU.value === 'm3h' ? q / 3600 : q / 1000;
+      var dEx;
+      if (method.value === 'fric') {
+        var fr = parseFloat(FR.value);
+        if (!(fr > 0)) { out.textContent = 'Please enter the friction rate.'; return; }
+        dEx = TV.mech.ductDiaFric(qs, frU.value === 'inwg' ? fr * 8.1722 : fr);
+      } else {
+        var vv = parseFloat(VE.value);
+        if (!(vv > 0)) { out.textContent = 'Please enter the design velocity.'; return; }
+        dEx = TV.mech.ductDiaVel(qs, veU.value === 'fpm' ? vv * 0.00508 : vv);
+      }
+      var IN = 0.0254, dIn = dEx / IN, vEx = TV.mech.ductVel(qs, dEx), pEx = TV.mech.ductPaPerM(qs, dEx);
+      var arr = ['Round duct needed: ' + dIn.toFixed(1) + ' in \u00D8 (' + (dEx * 1000).toFixed(0) + ' mm) \u2014 velocity ' + Math.round(vEx / 0.00508) + ' FPM (' + vEx.toFixed(2) + ' m/s), friction ' + (pEx / 8.1722).toFixed(3) + ' in. wg/100 ft (' + pEx.toFixed(2) + ' Pa/m)'];
+      var STD = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40, 42, 44, 46, 48, 50, 54, 60], std = null;
+      for (var i = 0; i < STD.length; i++) if (STD[i] >= dIn - 1e-9) { std = STD[i]; break; }
+      if (std) {
+        var dS = std * IN, vS = TV.mech.ductVel(qs, dS), pS = TV.mech.ductPaPerM(qs, dS);
+        arr.push('Fit the standard ' + std + ' in round duct: velocity ' + Math.round(vS / 0.00508) + ' FPM (' + vS.toFixed(2) + ' m/s), friction ' + (pS / 8.1722).toFixed(3) + ' in. wg/100 ft (' + pS.toFixed(2) + ' Pa/m)');
+      }
+      var side = parseFloat(RS.value);
+      if (side > 0) {
+        var aIn = rsU.value === 'mm' ? side / 25.4 : side, aM = aIn * IN;
+        var bIn = TV.mech.rectOther(dEx, aM) / IN, bUp = Math.ceil(bIn - 1e-9);
+        var deIn = TV.mech.huebscher(aM, bUp * IN) / IN, vR = qs / (aM * bUp * IN);
+        var aTxt = aIn % 1 ? aIn.toFixed(1) : String(aIn);
+        arr.push('Rectangular with a ' + aTxt + ' in side: the other side works out to ' + bIn.toFixed(1) + ' in \u2014 use ' + aTxt + ' \u00D7 ' + bUp + ' in (equivalent \u00D8 ' + deIn.toFixed(1) + ' in, velocity ' + Math.round(vR / 0.00508) + ' FPM)');
+      }
+      lines(out, arr);
+      var rows = [], sides = [6, 8, 10, 12, 14, 16, 18, 20, 24];
+      for (var k = 0; k < sides.length && rows.length < 6; k++) {
+        var sIn = sides[k], bE = TV.mech.rectOther(dEx, sIn * IN) / IN;
+        if (bE < sIn * 0.95 || bE > 4 * sIn) continue;
+        var bU2 = Math.ceil(bE - 1e-9), de2 = TV.mech.huebscher(sIn * IN, bU2 * IN) / IN, v2 = qs / (sIn * IN * bU2 * IN);
+        rows.push([sIn + ' in', bU2 + ' in', de2.toFixed(1) + ' in', Math.round(v2 / 0.00508) + ' FPM']);
+      }
+      if (rows.length) { out.appendChild(h('p', null, 'Standard rectangular options for the same duty:')); tblRes(out, ['One side', 'Other side', 'Equiv. \u00D8', 'Velocity'], rows); }
+      out.appendChild(h('p', null, 'Basis: Darcy\u2013Weisbach friction with the Colebrook factor for galvanised steel (roughness 0.0003 ft) at standard air density; rectangular equivalents by the Huebscher equation.'));
+    }));
+  }
+  function tPipeSize(box) {
+    var out = res(box);
+    var Q = num({ step: 'any', value: '100' });
+    var qU = selOf([['gpm', 'US gallons / minute (GPM)'], ['ls', 'L/s'], ['m3h', 'm\u00B3/h']], 'gpm');
+    var VE = num({ step: 'any', value: '5' });
+    var veU = selOf([['fts', 'ft/s'], ['ms', 'm/s']], 'fts');
+    var C = selOf([['150', '150 \u2014 plastic / copper (smooth)'], ['140', '140 \u2014 new steel'], ['130', '130 \u2014 steel, a few years old'], ['100', '100 \u2014 old / rough pipe']], '140');
+    box.appendChild(field('Flow rate', Q)); box.appendChild(field('Flow unit', qU));
+    box.appendChild(field('Design velocity', VE)); box.appendChild(field('Velocity unit', veU));
+    box.appendChild(field('Pipe roughness \u2014 Hazen-Williams C', C));
+    box.appendChild(btn('Calculate pipe size', function () {
+      var q = parseFloat(Q.value), vv = parseFloat(VE.value);
+      if (!(q > 0)) { out.textContent = 'Please enter the flow rate.'; return; }
+      if (!(vv > 0)) { out.textContent = 'Please enter the design velocity.'; return; }
+      var qs = qU.value === 'gpm' ? q * 6.30902e-5 : qU.value === 'ls' ? q / 1000 : q / 3600;
+      var vD = veU.value === 'fts' ? vv * 0.3048 : vv, c = parseFloat(C.value);
+      var IN = 0.0254, dReq = TV.mech.pipeDiaVel(qs, vD), dIn = dReq / IN;
+      var arr = ['Bore needed at ' + (vD / 0.3048).toFixed(1) + ' ft/s (' + vD.toFixed(2) + ' m/s): ' + dIn.toFixed(2) + ' in (' + (dReq * 1000).toFixed(0) + ' mm) internal diameter'];
+      var S = TV.mech.SCH40, rec = -1;
+      for (var i = 0; i < S.length; i++) if (S[i][2] >= dIn - 1e-9) { rec = i; break; }
+      if (rec < 0) { arr.push('That is bigger than an 8 in Schedule 40 bore \u2014 the table below shows the largest standard size.'); rec = S.length - 1; }
+      function rowFor(idx) {
+        var r = S[idx], idM = r[2] * IN;
+        return { label: r[0], dn: r[1], idIn: r[2], v: TV.mech.pipeVel(qs, idM), hf: TV.mech.hazen(qs, idM, c) };
+      }
+      var R = rowFor(rec);
+      arr.push('Recommended: ' + R.label + ' in (DN ' + R.dn + ') Schedule 40 \u2014 bore ' + R.idIn + ' in (' + (R.idIn * 25.4).toFixed(1) + ' mm)');
+      arr.push('Actual velocity: ' + (R.v / 0.3048).toFixed(2) + ' ft/s (' + R.v.toFixed(2) + ' m/s)');
+      arr.push('Pressure drop at C = ' + c + ': ' + (R.hf * 100).toFixed(2) + ' ft of head per 100 ft (' + (R.hf * 100 * 0.43353).toFixed(2) + ' psi/100 ft) \u00B7 ' + (R.hf * 100).toFixed(2) + ' m per 100 m (' + (R.hf * 100 * 9.80665).toFixed(1) + ' kPa/100 m)');
+      arr.push('Usual design range is 4\u201310 ft/s (1.2\u20133 m/s): slower is quieter and wastes less pressure; faster saves pipe size but costs pressure and can get noisy.');
+      lines(out, arr);
+      var rows = [], lo = Math.max(0, rec - 1), hi = Math.min(S.length - 1, rec + 2);
+      for (var j = lo; j <= hi; j++) {
+        var r2 = rowFor(j);
+        rows.push([(j === rec ? '\u2605 ' : '') + r2.label + ' in (DN ' + r2.dn + ')', r2.idIn + ' in (' + (r2.idIn * 25.4).toFixed(1) + ' mm)', (r2.v / 0.3048).toFixed(2) + ' ft/s', (r2.hf * 100).toFixed(2) + ' ft']);
+      }
+      out.appendChild(h('p', null, 'Nearby Schedule 40 sizes (\u2605 = recommended):'));
+      tblRes(out, ['Pipe size', 'Bore (ID)', 'Velocity', 'Head loss / 100 ft'], rows);
+    }));
+  }
   function tStaircase(box) {
     var out = res(box);
     var H = num({ placeholder: 'Floor to floor height', step: 'any', value: '10' });
@@ -7432,7 +7600,7 @@
     'qr-code-generator': tQr, 'scientific-calculator': tSciCalc, 'stopwatch-timer': tStopwatch,
     'image-to-pdf': tImgToPdf, 'pdf-to-image': tPdfToImg,
     'calendar': tCalendar, 'translator': tTranslator, 'currency-converter': tCurrency, 'country-capital-finder': tCapital,
-    'concrete-mix-calculator': tConcreteMix, 'brick-calculator': tBrick, 'concrete-volume-calculator': tConcreteVol, 'steel-weight-calculator': tSteelWeight, 'tile-calculator': tTiles, 'ohms-law-calculator': tOhmsLaw, 'voltage-drop-calculator': tVoltageDrop, 'power-converter': tPowerConvert, 'torque-converter': tTorque, 'plaster-calculator': tPlaster, 'paint-calculator': tPaint, 'mortar-calculator': tMortar, 'rcc-slab-calculator': tSlabEst, 'footing-calculator': tFooting, 'excavation-calculator': tExcavation, 'formwork-calculator': tFormwork, 'water-tank-calculator': tTank, 'staircase-calculator': tStaircase, 'block-calculator': tBlocks, 'rebar-calculator': tRebarSlab, 'roofing-sheet-calculator': tRoofing,
+    'concrete-mix-calculator': tConcreteMix, 'brick-calculator': tBrick, 'concrete-volume-calculator': tConcreteVol, 'steel-weight-calculator': tSteelWeight, 'tile-calculator': tTiles, 'ohms-law-calculator': tOhmsLaw, 'voltage-drop-calculator': tVoltageDrop, 'power-converter': tPowerConvert, 'torque-converter': tTorque, 'plaster-calculator': tPlaster, 'paint-calculator': tPaint, 'mortar-calculator': tMortar, 'rcc-slab-calculator': tSlabEst, 'footing-calculator': tFooting, 'excavation-calculator': tExcavation, 'formwork-calculator': tFormwork, 'water-tank-calculator': tTank, 'duct-size-calculator': tDuctSize, 'pipe-size-calculator': tPipeSize, 'staircase-calculator': tStaircase, 'block-calculator': tBlocks, 'rebar-calculator': tRebarSlab, 'roofing-sheet-calculator': tRoofing,
     'color-palette-generator': tPalette, 'gradient-generator': tGradient, 'contrast-checker': tContrast, 'aspect-ratio-calculator': tAspect, 'image-color-picker': tImgColorPicker, 'lorem-ipsum-generator': tLorem, 'px-to-rem-converter': tPxRem, 'box-shadow-generator': tShadow, 'file-transfer': tFileTransfer, 'photo-palette': tPhotoPalette, 'svg-optimizer': tSvgOptimizer, 'favicon-generator': tFavicon, 'pattern-generator': tPattern, 'type-scale-calculator': tTypeScale, 'tints-and-shades': tTintsShades, 'border-radius-generator': tRadius, 'svg-to-png': tSvgToPng, 'cmyk-converter': tCmyk, 'paper-sizes': tPaper, 'placeholder-image': tPlaceholder, 'image-to-base64': tImgBase64, 'duotone-maker': tDuotone, 'color-harmonies': tHarmonies, 'christmas-poster': tChristmasPoster,
     'uuid-generator': tUuid, 'timestamp-converter': tTimestamp, 'resume-builder': tResume, 'cover-letter-generator': tCoverLetter, 'salary-converter': tSalary, 'date-calculator': tDateCalc,
     'attendance-register': tAttendanceRegister, 'payslip-generator': tPayslip, 'offer-letter-generator': tOfferLetter, 'working-days-calculator': tWorkingDays, 'notice-period-calculator': tNoticePeriod, 'leave-balance-calculator': tLeaveBalance, 'leave-days-planner': tLeavePlanner, 'overtime-calculator': tOvertime, 'shift-hours-calculator': tShiftHours, 'salary-breakdown': tSalaryBreakdown,
