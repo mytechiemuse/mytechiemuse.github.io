@@ -435,7 +435,7 @@
   };
 
 
-  /* ---------- mechanical (HVAC duct + water pipe) math (pure, unit-tested) ---------- */
+  /* ---------- MEP math (HVAC duct, water pipe, electrical, AC, conduit) (pure, unit-tested) ---------- */
   TV.mech = {
     RHO: 1.204,   /* standard air density, kg/m3 */
     NU: 1.516e-5, /* air kinematic viscosity, m2/s */
@@ -481,7 +481,53 @@
     SCH40: [['1/2', 15, 0.622], ['3/4', 20, 0.824], ['1', 25, 1.049], ['1 1/4', 32, 1.380], ['1 1/2', 40, 1.610], ['2', 50, 2.067], ['2 1/2', 65, 2.469], ['3', 80, 3.068], ['3 1/2', 90, 3.548], ['4', 100, 4.026], ['5', 125, 5.047], ['6', 150, 6.065], ['8', 200, 7.981]],
     pipeVel: function (q, d) { return q / (Math.PI * d * d / 4); },
     pipeDiaVel: function (q, v) { return Math.sqrt(4 * q / (Math.PI * v)); },
-    hazen: function (q, d, C) { return 10.67 * Math.pow(q, 1.852) / (Math.pow(C, 1.852) * Math.pow(d, 4.87)); } /* head loss, m of head per m of pipe */
+    hazen: function (q, d, C) { return 10.67 * Math.pow(q, 1.852) / (Math.pow(C, 1.852) * Math.pow(d, 4.87)); } /* head loss, m of head per m of pipe */,
+    /* --- electrical: cable sizing + voltage drop (resistivity at 20 C, ohm*mm2/m) --- */
+    RHO_CU: 0.0175, RHO_AL: 0.0282,
+    CABLE_SIZES: [1.5, 2.5, 4, 6, 10, 16, 25, 35, 50, 70, 95, 120, 150, 185, 240, 300],
+    cableDropV: function (amps, lenM, mm2, rho, threePhase) {
+      return (threePhase ? Math.sqrt(3) : 2) * amps * lenM * rho / mm2;
+    },
+    cableAreaNeeded: function (amps, lenM, rho, threePhase, volts, maxPct) {
+      return (threePhase ? Math.sqrt(3) : 2) * amps * lenM * rho / (volts * maxPct / 100);
+    },
+    cableSizeFor: function (amps, lenM, rho, threePhase, volts, maxPct) {
+      for (var i = 0; i < TV.mech.CABLE_SIZES.length; i++) {
+        if (TV.mech.cableDropV(amps, lenM, TV.mech.CABLE_SIZES[i], rho, threePhase) <= volts * maxPct / 100) return TV.mech.CABLE_SIZES[i];
+      }
+      return null;
+    },
+    /* --- three-phase power: give kW or amps, get the full set --- */
+    threePhase: function (kw, amps, volts, pf) {
+      var kva, a, k;
+      if (kw != null) { k = kw; kva = kw / pf; a = kw * 1000 / (Math.sqrt(3) * volts * pf); }
+      else { a = amps; k = Math.sqrt(3) * volts * amps * pf / 1000; kva = k / pf; }
+      return { kw: k, kva: kva, hp: k * 1.34102, amps: a };
+    },
+    /* --- room AC sizing: transparent factor method (see page for the basis) --- */
+    acBtu: function (areaFt2, ceilFt, climate, sun, people, kitchen, topFloor) {
+      var base = climate === 'moderate' ? 20 : climate === 'veryhot' ? 35 : 28;
+      var btu = areaFt2 * base * (ceilFt / 10) * (sun === 'shaded' ? 0.95 : sun === 'sunny' ? 1.15 : 1);
+      if (topFloor) btu *= 1.10;
+      btu += Math.max(0, (people || 0) - 2) * 600;
+      if (kitchen) btu += 4000;
+      return btu;
+    },
+    AC_SIZES: [9000, 12000, 18000, 24000, 30000, 36000, 48000, 60000],
+    /* --- conduit fill (NEC Chapter 9 style): EMT trade size, inside diameter in inches --- */
+    EMT: [['1/2', 0.622], ['3/4', 0.824], ['1', 1.049], ['1 1/4', 1.380], ['1 1/2', 1.610], ['2', 2.067], ['2 1/2', 2.731], ['3', 3.356], ['3 1/2', 3.834], ['4', 4.334]],
+    fillRatio: function (nCables) { return nCables <= 1 ? 0.53 : nCables === 2 ? 0.31 : 0.40; },
+    conduitFor: function (totalCableAreaMm2, nCables) {
+      var ratio = TV.mech.fillRatio(nCables);
+      var reqIdMm = 2 * Math.sqrt((totalCableAreaMm2 / ratio) / Math.PI);
+      for (var i = 0; i < TV.mech.EMT.length; i++) {
+        var idMm = TV.mech.EMT[i][1] * 25.4;
+        if (idMm >= reqIdMm) return { label: TV.mech.EMT[i][0], idMm: idMm, reqIdMm: reqIdMm, ratio: ratio, idx: i };
+      }
+      var last = TV.mech.EMT[TV.mech.EMT.length - 1];
+      return { label: null, idMm: last[1] * 25.4, reqIdMm: reqIdMm, ratio: ratio, idx: TV.mech.EMT.length - 1 };
+    }
+
   };
 
   if (typeof window !== 'undefined') window.TV = TV;
@@ -1559,18 +1605,58 @@ function textDiff(a, b, opts) {
       lines(out,['Voltage: '+v.toFixed(2)+' V','Current: '+i.toFixed(2)+' A','Resistance: '+r.toFixed(2)+' \u03A9','Power: '+p.toFixed(2)+' W']);
     }));
     out.textContent='Fill in any two values — the other two are calculated.';
+    var lab = h('p', { style: 'margin:18px 0 4px;font-weight:700;color:#e9c883' }, 'Three-phase power \u2014 motors, AC units, three-phase loads');
+    box.appendChild(lab);
+    var KW = num({ placeholder: 'kW', step: 'any' }), AM = num({ placeholder: 'Amps', step: 'any' });
+    var VT = num({ placeholder: 'Line voltage', step: 'any', value: '415' }), PF = num({ placeholder: 'Power factor', step: 'any', value: '0.8' });
+    box.appendChild(field('Power (kW) \u2014 fill this OR amps', KW)); box.appendChild(field('Current (amps) \u2014 fill this OR kW', AM));
+    box.appendChild(field('Line voltage (V)', VT)); box.appendChild(field('Power factor (0.1 \u2013 1)', PF));
+    box.appendChild(btn('Calculate three-phase power', function () {
+      var kw = parseFloat(KW.value), am = parseFloat(AM.value), vt = parseFloat(VT.value), pf = parseFloat(PF.value);
+      if (!(vt > 0 && pf > 0 && pf <= 1)) { out.textContent = 'Enter the line voltage and a power factor between 0.1 and 1.'; return; }
+      if (!(kw > 0) && !(am > 0)) { out.textContent = 'Fill in kW or amps (one of the two), then tap Calculate.'; return; }
+      var r = TV.mech.threePhase(kw > 0 ? kw : null, am > 0 ? am : null, vt, pf);
+      lines(out, ['Power: ' + r.kw.toFixed(2) + ' kW (' + Math.round(r.kw * 1000).toLocaleString('en-US') + ' W)', 'Apparent power: ' + r.kva.toFixed(2) + ' kVA', 'Horsepower: ' + r.hp.toFixed(2) + ' HP', 'Current: ' + r.amps.toFixed(1) + ' A at ' + vt + ' V three phase, PF ' + pf]);
+    }));
+
   }
   function tVoltageDrop(box) {
     var out = res(box);
-    var I=num({placeholder:'Current',step:'any',value:'20'}), L=num({placeholder:'Cable length (one way)',step:'any',value:'30'});
-    var sz=h('select'); [1.5,2.5,4,6,10,16,25,35].forEach(function(s){ sz.appendChild(h('option',{value:s},s+' mm\u00B2 copper')); });
-    var ph=h('select'); [['Single phase (230 V)',1,230],['Three phase (415 V)',1.732,415]].forEach(function(o){ ph.appendChild(h('option',{value:o[1]+','+o[2]},o[0])); });
-    box.appendChild(field('Load current (A)',I)); box.appendChild(field('Cable length, one way (m)',L)); box.appendChild(field('Cable size',sz)); box.appendChild(field('Supply',ph));
-    box.appendChild(btn('Calculate drop', function(){
-      var i=parseFloat(I.value),l=parseFloat(L.value); if(!(i>0&&l>0)){ out.textContent='Please enter current and length.'; return; }
-      var a=parseFloat(sz.value), pv=ph.value.split(',').map(Number), rho=0.0175;
-      var drop=(pv[0]===1?2:Math.sqrt(3))*i*l*rho/a, pct=drop/pv[1]*100;
-      lines(out,['Voltage drop: '+drop.toFixed(2)+' V ('+pct.toFixed(2)+'%)','Guide: keep the drop under 3% for lighting and 5% for other loads — if it is higher, use a thicker cable.']);
+    var I = num({ placeholder: 'Current', step: 'any', value: '20' }), L = num({ placeholder: 'Cable length (one way)', step: 'any', value: '30' });
+    var lU = selOf([['m', 'metres'], ['ft', 'feet']], 'm');
+    var mat = selOf([['cu', 'Copper'], ['al', 'Aluminium']], 'cu');
+    var sup = selOf([['230,1', '230 V single phase'], ['415,3', '415 V three phase'], ['400,3', '400 V three phase'], ['240,1', '240 V single phase'], ['120,1', '120 V single phase'], ['208,3', '208 V three phase']], '230,1');
+    var lim = selOf([['5', '5% \u2014 power circuits (usual limit)'], ['3', '3% \u2014 lighting circuits']], '5');
+    box.appendChild(field('Load current (A)', I)); box.appendChild(field('Cable length, one way', L)); box.appendChild(field('Length unit', lU));
+    box.appendChild(field('Conductor material', mat)); box.appendChild(field('Supply', sup)); box.appendChild(field('Maximum allowed drop', lim));
+    box.appendChild(btn('Find cable size', function () {
+      var i = parseFloat(I.value), l = parseFloat(L.value);
+      if (!(i > 0 && l > 0)) { out.textContent = 'Please enter the load current and cable length.'; return; }
+      var lm = lU.value === 'ft' ? l * 0.3048 : l;
+      var rho = mat.value === 'cu' ? TV.mech.RHO_CU : TV.mech.RHO_AL;
+      var pv = sup.value.split(','), volts = +pv[0], three = pv[1] === '3', maxPct = parseFloat(lim.value);
+      var limitV = volts * maxPct / 100;
+      var rec = TV.mech.cableSizeFor(i, lm, rho, three, volts, maxPct);
+      var arr = [];
+      if (rec) {
+        var d = TV.mech.cableDropV(i, lm, rec, rho, three);
+        arr.push('Recommended cable: ' + rec + ' mm\u00B2 ' + (mat.value === 'cu' ? 'copper' : 'aluminium'));
+        arr.push('Voltage drop: ' + d.toFixed(2) + ' V (' + (d / volts * 100).toFixed(2) + '%) \u2014 inside the ' + maxPct + '% limit (' + limitV.toFixed(1) + ' V)');
+      } else {
+        arr.push('Even a 300 mm\u00B2 cable drops more than ' + maxPct + '% on this run \u2014 split the load, shorten the run, or feed it at a higher voltage.');
+      }
+      arr.push('Exact conductor area needed: ' + TV.mech.cableAreaNeeded(i, lm, rho, three, volts, maxPct).toFixed(2) + ' mm\u00B2 \u2014 standard sizes round UP from there.');
+      arr.push('Note: this sizes the cable by voltage drop. It must also carry the current safely \u2014 check the cable current rating for your installation method and match the breaker to it.');
+      lines(out, arr);
+      var S = TV.mech.CABLE_SIZES, ri = rec ? S.indexOf(rec) : S.length - 1;
+      var lo = Math.max(0, ri - 1), hi = Math.min(S.length - 1, ri + 2), rows = [];
+      for (var j = lo; j <= hi; j++) {
+        var dv = TV.mech.cableDropV(i, lm, S[j], rho, three), pc = dv / volts * 100;
+        rows.push([(rec && j === ri ? '\u2605 ' : '') + S[j] + ' mm\u00B2', dv.toFixed(2) + ' V', pc.toFixed(2) + '%', pc <= maxPct ? '\u2713 within ' + maxPct + '%' : '\u2717 over ' + maxPct + '%']);
+      }
+      out.appendChild(h('p', null, 'Standard sizes near the answer (\u2605 = recommended):'));
+      tblRes(out, ['Cable size', 'Drop', 'Drop %', 'Check'], rows);
+      out.appendChild(h('p', null, 'Basis: drop = ' + (three ? '\u221A3' : '2') + ' \u00D7 current \u00D7 one-way length \u00D7 resistivity \u00F7 conductor area, with resistivity at 20 \u00B0C (copper 0.0175, aluminium 0.0282 \u03A9\u00B7mm\u00B2/m). A cable running hot drops a little more.'));
     }));
   }
   function tPowerConvert(box) {
@@ -5929,6 +6015,75 @@ function textDiff(a, b, opts) {
       lines(out, arr);
     }));
   }
+  function tAcSize(box) {
+    var out = res(box);
+    var L = num({ step: 'any', value: '12' }), W = num({ step: 'any', value: '15' }), H = num({ step: 'any', value: '10' });
+    var unit = selOf([['ft', 'Feet'], ['m', 'Metres']], 'ft');
+    var clim = selOf([['hot', 'Hot \u2014 India / Gulf summer'], ['veryhot', 'Very hot \u2014 desert, west-facing glass'], ['moderate', 'Moderate \u2014 mild climate']], 'hot');
+    var sun = selOf([['normal', 'Normal'], ['sunny', 'Sunny \u2014 big windows, afternoon sun'], ['shaded', 'Shaded \u2014 little direct sun']], 'normal');
+    var P = num({ step: '1', value: '2' });
+    var kit = selOf([['no', 'No'], ['yes', 'Yes \u2014 it is a kitchen']], 'no');
+    var top = selOf([['no', 'No'], ['yes', 'Yes \u2014 roof directly above']], 'no');
+    box.appendChild(field('Room length', L)); box.appendChild(field('Room width', W)); box.appendChild(field('Ceiling height', H));
+    box.appendChild(field('Size unit', unit)); box.appendChild(field('Climate', clim)); box.appendChild(field('Sun on the room', sun));
+    box.appendChild(field('People usually in the room', P)); box.appendChild(field('Kitchen?', kit)); box.appendChild(field('Top floor?', top));
+    box.appendChild(btn('Calculate AC size', function () {
+      var l = parseFloat(L.value), w = parseFloat(W.value), hgt = parseFloat(H.value);
+      if (!(l > 0 && w > 0 && hgt > 0)) { out.textContent = 'Please enter the room length, width and ceiling height.'; return; }
+      var f = unit.value === 'm' ? 3.28084 : 1;
+      var area = l * w * f * f, ceil = hgt * f, people = parseInt(P.value) || 0;
+      var btu = TV.mech.acBtu(area, ceil, clim.value, sun.value, people, kit.value === 'yes', top.value === 'yes');
+      var tons = btu / 12000, kw = btu / 3412;
+      var arr = ['Cooling load: about ' + Math.round(btu).toLocaleString('en-US') + ' BTU/h \u2014 ' + tons.toFixed(2) + ' tons (' + kw.toFixed(1) + ' kW of cooling)',
+        'Room area: ' + (unit.value === 'm' ? (l * w).toFixed(1) + ' m\u00B2' : (l * w).toFixed(0) + ' ft\u00B2') + ' \u2014 about ' + Math.round(btu / area) + ' BTU per ft\u00B2 for your answers'];
+      var S = TV.mech.AC_SIZES, rec = null;
+      for (var i = 0; i < S.length; i++) if (S[i] >= btu) { rec = S[i]; break; }
+      if (rec) arr.push('Recommended unit: ' + rec.toLocaleString('en-US') + ' BTU (' + (rec / 12000).toFixed(2).replace(/0$/, '') + ' ton) split AC \u2014 the smallest standard size that covers the load' + (btu < 9000 ? ' (9,000 BTU is the smallest common split size)' : ''));
+      else arr.push('Over 60,000 BTU (5 tons) \u2014 this space needs more than one unit or a ducted / VRF system, sized by an HVAC engineer.');
+      arr.push('Tip: an inverter AC one size up still sips power at part load, but gross oversizing short-cycles and leaves the room clammy \u2014 stay close to the recommended size.');
+      lines(out, arr);
+    }));
+  }
+  function tConduitFill(box) {
+    var out = res(box);
+    var unit = selOf([['mm', 'mm'], ['in', 'inches']], 'mm');
+    var counts = [], ods = [];
+    var defs = [[3, '10'], [0, ''], [0, '']];
+    for (var g = 0; g < 3; g++) {
+      counts.push(num({ step: '1', value: String(defs[g][0]) }));
+      ods.push(num({ step: 'any', value: defs[g][1], placeholder: 'e.g. 5.9' }));
+    }
+    box.appendChild(field('Cable diameter unit', unit));
+    for (var k = 0; k < 3; k++) {
+      box.appendChild(field('Cables \u2014 group ' + (k + 1) + ': how many', counts[k]));
+      box.appendChild(field('Group ' + (k + 1) + ': outside diameter of ONE cable', ods[k]));
+    }
+    box.appendChild(btn('Calculate conduit size', function () {
+      var n = 0, area = 0, u = unit.value === 'in' ? 25.4 : 1;
+      for (var i = 0; i < 3; i++) {
+        var c = parseInt(counts[i].value) || 0, d = parseFloat(ods[i].value) || 0;
+        if (c > 0 && d > 0) { n += c; area += c * Math.PI * Math.pow(d * u, 2) / 4; }
+      }
+      if (!(n > 0 && area > 0)) { out.textContent = 'Enter at least one group: how many cables and the outside diameter of one cable.'; return; }
+      var r = TV.mech.conduitFor(area, n);
+      var arr = [n + ' cable' + (n > 1 ? 's' : '') + ', total cable area ' + area.toFixed(1) + ' mm\u00B2 (' + (area / 645.16).toFixed(3) + ' in\u00B2). Fill limit for ' + n + ' cable' + (n > 1 ? 's' : '') + ': ' + Math.round(r.ratio * 100) + '% of the conduit bore',
+        'Bore needed: ' + r.reqIdMm.toFixed(1) + ' mm (' + (r.reqIdMm / 25.4).toFixed(2) + ' in)'];
+      if (r.label) {
+        var fillAt = area / (Math.PI * Math.pow(r.idMm, 2) / 4) * 100;
+        arr.push('Recommended conduit: ' + r.label + ' in EMT \u2014 bore ' + r.idMm.toFixed(1) + ' mm (' + (r.idMm / 25.4).toFixed(3) + ' in), actual fill ' + fillAt.toFixed(1) + '%');
+      } else arr.push('Bigger than a 4 in EMT bore \u2014 split the cables across two conduits or use cable tray / trunking.');
+      arr.push('Leave pulling room: long runs and bends need more space than the bare fill limit \u2014 when in doubt, go one size up.');
+      lines(out, arr);
+      var rows = [], lo = Math.max(0, r.idx - 1), hi = Math.min(TV.mech.EMT.length - 1, r.idx + 2);
+      for (var j = lo; j <= hi; j++) {
+        var e = TV.mech.EMT[j], idM = e[1] * 25.4, maxA = Math.PI * Math.pow(idM, 2) / 4 * r.ratio;
+        rows.push([(r.label === e[0] ? '\u2605 ' : '') + e[0] + ' in EMT', idM.toFixed(1) + ' mm', maxA.toFixed(0) + ' mm\u00B2', area <= maxA ? '\u2713 fits' : '\u2717 too full']);
+      }
+      out.appendChild(h('p', null, 'Nearby EMT sizes at the ' + Math.round(r.ratio * 100) + '% fill limit (\u2605 = recommended):'));
+      tblRes(out, ['Conduit', 'Bore', 'Max cable area', 'Your cables'], rows);
+      out.appendChild(h('p', null, 'Basis: NEC Chapter 9 style fill limits \u2014 53% for 1 cable, 31% for 2, 40% for 3 or more \u2014 and published EMT inside diameters. Cable diameters are the overall outside diameter including insulation.'));
+    }));
+  }
   function tDuctSize(box) {
     var out = res(box);
     var Q = num({ step: 'any', value: '1000' });
@@ -7800,7 +7955,7 @@ function textDiff(a, b, opts) {
     'qr-code-generator': tQr, 'scientific-calculator': tSciCalc, 'stopwatch-timer': tStopwatch,
     'image-to-pdf': tImgToPdf, 'pdf-to-image': tPdfToImg,
     'calendar': tCalendar, 'translator': tTranslator, 'currency-converter': tCurrency, 'country-capital-finder': tCapital,
-    'concrete-mix-calculator': tConcreteMix, 'brick-calculator': tBrick, 'concrete-volume-calculator': tConcreteVol, 'steel-weight-calculator': tSteelWeight, 'tile-calculator': tTiles, 'ohms-law-calculator': tOhmsLaw, 'voltage-drop-calculator': tVoltageDrop, 'power-converter': tPowerConvert, 'torque-converter': tTorque, 'plaster-calculator': tPlaster, 'paint-calculator': tPaint, 'mortar-calculator': tMortar, 'rcc-slab-calculator': tSlabEst, 'footing-calculator': tFooting, 'excavation-calculator': tExcavation, 'formwork-calculator': tFormwork, 'water-tank-calculator': tTank, 'duct-size-calculator': tDuctSize, 'pipe-size-calculator': tPipeSize, 'staircase-calculator': tStaircase, 'block-calculator': tBlocks, 'rebar-calculator': tRebarSlab, 'roofing-sheet-calculator': tRoofing,
+    'concrete-mix-calculator': tConcreteMix, 'brick-calculator': tBrick, 'concrete-volume-calculator': tConcreteVol, 'steel-weight-calculator': tSteelWeight, 'tile-calculator': tTiles, 'ohms-law-calculator': tOhmsLaw, 'voltage-drop-calculator': tVoltageDrop, 'power-converter': tPowerConvert, 'torque-converter': tTorque, 'plaster-calculator': tPlaster, 'paint-calculator': tPaint, 'mortar-calculator': tMortar, 'rcc-slab-calculator': tSlabEst, 'footing-calculator': tFooting, 'excavation-calculator': tExcavation, 'formwork-calculator': tFormwork, 'water-tank-calculator': tTank, 'duct-size-calculator': tDuctSize, 'pipe-size-calculator': tPipeSize, 'ac-size-calculator': tAcSize, 'conduit-fill-calculator': tConduitFill, 'staircase-calculator': tStaircase, 'block-calculator': tBlocks, 'rebar-calculator': tRebarSlab, 'roofing-sheet-calculator': tRoofing,
     'color-palette-generator': tPalette, 'gradient-generator': tGradient, 'contrast-checker': tContrast, 'aspect-ratio-calculator': tAspect, 'image-color-picker': tImgColorPicker, 'lorem-ipsum-generator': tLorem, 'px-to-rem-converter': tPxRem, 'box-shadow-generator': tShadow, 'file-transfer': tFileTransfer, 'photo-palette': tPhotoPalette, 'svg-optimizer': tSvgOptimizer, 'favicon-generator': tFavicon, 'pattern-generator': tPattern, 'type-scale-calculator': tTypeScale, 'tints-and-shades': tTintsShades, 'border-radius-generator': tRadius, 'svg-to-png': tSvgToPng, 'cmyk-converter': tCmyk, 'paper-sizes': tPaper, 'placeholder-image': tPlaceholder, 'image-to-base64': tImgBase64, 'duotone-maker': tDuotone, 'color-harmonies': tHarmonies, 'christmas-poster': tChristmasPoster,
     'uuid-generator': tUuid, 'timestamp-converter': tTimestamp, 'resume-builder': tResume, 'cover-letter-generator': tCoverLetter, 'salary-converter': tSalary, 'date-calculator': tDateCalc,
     'attendance-register': tAttendanceRegister, 'payslip-generator': tPayslip, 'offer-letter-generator': tOfferLetter, 'working-days-calculator': tWorkingDays, 'notice-period-calculator': tNoticePeriod, 'leave-balance-calculator': tLeaveBalance, 'leave-days-planner': tLeavePlanner, 'overtime-calculator': tOvertime, 'shift-hours-calculator': tShiftHours, 'salary-breakdown': tSalaryBreakdown,
