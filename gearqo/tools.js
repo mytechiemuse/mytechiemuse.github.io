@@ -737,6 +737,117 @@
   }
 
   /* ---------- text tools ---------- */
+/* Text Compare diff engine (TV.textDiff) — pure functions, LCS-based.
+   Designed to be embedded in tools.js as TV.textDiff and unit-tested in node.
+   Modes: 'words' (default), 'chars', 'lines'.
+   Options: ignoreCase, ignoreSpace (extra whitespace / per-line trim in line mode). */
+function tcTokenize(text, mode, opts) {
+  var toks = [], i, parts;
+  if (mode === 'lines') {
+    parts = text.split('\n');
+    for (i = 0; i < parts.length; i++) {
+      var raw = parts[i];
+      var key = raw;
+      if (opts.ignoreSpace) key = key.replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
+      if (opts.ignoreCase) key = key.toLowerCase();
+      toks.push({ text: raw, key: key, unit: true, sepAfter: i < parts.length - 1 });
+    }
+    return toks;
+  }
+  if (mode === 'chars') {
+    for (i = 0; i < text.length; i++) {
+      var c = text.charAt(i);
+      var ck = /\s/.test(c) ? (opts.ignoreSpace ? '\u0001' : c) : (opts.ignoreCase ? c.toLowerCase() : c);
+      toks.push({ text: c, key: ck, unit: !/\s/.test(c) || !opts.ignoreSpace });
+    }
+    return toks;
+  }
+  /* words: alternate word / whitespace tokens, display preserved */
+  parts = text.match(/\s+|\S+/g) || [];
+  for (i = 0; i < parts.length; i++) {
+    var t = parts[i], isWs = /^\s+$/.test(t);
+    var k = isWs ? (opts.ignoreSpace ? '\u0001' : t) : (opts.ignoreCase ? t.toLowerCase() : t);
+    toks.push({ text: t, key: k, unit: !isWs });
+  }
+  return toks;
+}
+
+function tcLcsOps(A, B) {
+  /* A, B: token arrays. Returns ops [{type:'eq'|'del'|'ins', tok}] using LCS over keys.
+     Common prefix/suffix trimmed first; DP matrix capped — oversize middle falls back
+     to a block replace (still a correct, honest diff, just coarser). */
+  var n = A.length, m = B.length, pre = 0, suf = 0, i, j;
+  while (pre < n && pre < m && A[pre].key === B[pre].key) pre++;
+  while (suf < n - pre && suf < m - pre && A[n - 1 - suf].key === B[m - 1 - suf].key) suf++;
+  var aMid = A.slice(pre, n - suf), bMid = B.slice(pre, m - suf);
+  var an = aMid.length, bn = bMid.length, mid = [];
+  if (an && bn && an * bn <= 16000000) {
+    var W = bn + 1, dp = new Uint32Array((an + 1) * W);
+    for (i = an - 1; i >= 0; i--) {
+      for (j = bn - 1; j >= 0; j--) {
+        dp[i * W + j] = aMid[i].key === bMid[j].key
+          ? dp[(i + 1) * W + j + 1] + 1
+          : Math.max(dp[(i + 1) * W + j], dp[i * W + j + 1]);
+      }
+    }
+    i = 0; j = 0;
+    while (i < an && j < bn) {
+      if (aMid[i].key === bMid[j].key) { mid.push({ type: 'eq', tok: aMid[i] }); i++; j++; }
+      else if (dp[(i + 1) * W + j] >= dp[i * W + j + 1]) { mid.push({ type: 'del', tok: aMid[i] }); i++; }
+      else { mid.push({ type: 'ins', tok: bMid[j] }); j++; }
+    }
+    while (i < an) { mid.push({ type: 'del', tok: aMid[i] }); i++; }
+    while (j < bn) { mid.push({ type: 'ins', tok: bMid[j] }); j++; }
+  } else {
+    for (i = 0; i < an; i++) mid.push({ type: 'del', tok: aMid[i] });
+    for (j = 0; j < bn; j++) mid.push({ type: 'ins', tok: bMid[j] });
+  }
+  var ops = [];
+  for (i = 0; i < pre; i++) ops.push({ type: 'eq', tok: A[i] });
+  ops = ops.concat(mid);
+  for (i = 0; i < suf; i++) ops.push({ type: 'eq', tok: A[n - suf + i] });
+  return ops;
+}
+
+function textDiff(a, b, opts) {
+  opts = opts || {};
+  var mode = opts.mode || 'words';
+  var A = tcTokenize(String(a == null ? '' : a), mode, opts);
+  var B = tcTokenize(String(b == null ? '' : b), mode, opts);
+  var raw = tcLcsOps(A, B);
+  /* merge runs; count units, groups, LCS units */
+  var ops = [], groups = 0, inChange = false, changedUnits = 0, lcsUnits = 0;
+  var unitsA = 0, unitsB = 0, i;
+  for (i = 0; i < A.length; i++) if (A[i].unit) unitsA++;
+  for (i = 0; i < B.length; i++) if (B[i].unit) unitsB++;
+  for (i = 0; i < raw.length; i++) {
+    var o = raw[i];
+    if (o.type === 'eq') { inChange = false; if (o.tok.unit) lcsUnits++; }
+    else {
+      if (!inChange) { groups++; inChange = true; }
+      if (o.tok.unit) changedUnits++;
+    }
+    var last = ops[ops.length - 1];
+    if (last && last.type === o.type) last.text += (mode === 'lines' && last.hadSep ? '\n' : '') + o.tok.text, last.hadSep = o.tok.sepAfter;
+    else ops.push({ type: o.type, text: o.tok.text, hadSep: o.tok.sepAfter });
+    if (mode === 'lines') { /* keep line structure on the op for the renderer */ }
+  }
+  /* For line mode the renderer needs per-line ops: rebuild simple line ops */
+  var lineOps = null;
+  if (mode === 'lines') {
+    lineOps = raw.map(function (o) { return { type: o.type, text: o.tok.text }; });
+  }
+  var sim;
+  if (unitsA + unitsB === 0) sim = 100;
+  else sim = Math.round((2 * lcsUnits) / (unitsA + unitsB) * 1000) / 10;
+  return {
+    identical: changedUnits === 0 && groups === 0,
+    ops: ops, lineOps: lineOps, groups: groups,
+    changedUnits: changedUnits, unitsA: unitsA, unitsB: unitsB,
+    similarity: sim, mode: mode
+  };
+}
+  TV.textDiff = textDiff;
   function tWordCounter(box) {
     var ta = area(8); ta.placeholder = 'Type or paste your text here…';
     var r = res(box);
@@ -7585,8 +7696,97 @@
     }
   }
 
+  function tTextCompare(box) {
+    var st = h('style');
+    st.textContent =
+      '.tcmp-out{white-space:pre-wrap;word-break:break-word;line-height:1.7;font-size:15px;margin-top:8px}' +
+      '.tcmp-del{background:rgba(244,67,54,.32);border-radius:3px;padding:0 2px}' +
+      '.tcmp-ins{background:rgba(46,204,113,.28);border-radius:3px;padding:0 2px}' +
+      '.tcmp-ok{color:#4ade80;font-weight:700;font-size:1.05rem}' +
+      '.tcmp-warn{color:#fbbf24;font-weight:700;font-size:1.05rem}' +
+      '.tcmp-legend{font-size:.85rem;opacity:.85;margin:6px 0}' +
+      '.tcmp-count{font-size:.85rem;opacity:.8;margin:4px 0 10px}' +
+      '.tcmp-opts{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:10px 0}' +
+      '.tcmp-opts label{display:flex;gap:6px;align-items:center;font-size:.92rem}' +
+      '.tcmp-line{white-space:pre-wrap;word-break:break-word;padding:2px 8px;border-left:3px solid transparent;line-height:1.6}' +
+      '.tcmp-line.tcmp-ld{background:rgba(244,67,54,.14);border-left-color:#f44336}' +
+      '.tcmp-line.tcmp-li{background:rgba(46,204,113,.13);border-left-color:#2ecc71}' +
+      '.tcmp-sign{display:inline-block;width:1.1em;font-weight:700}';
+    box.appendChild(st);
+    var ta1 = area(7); ta1.placeholder = 'Paste or type the first text…';
+    var ta2 = area(7); ta2.placeholder = 'Paste or type the second text…';
+    var c1 = h('p', { 'class': 'tcmp-count' }), c2 = h('p', { 'class': 'tcmp-count' });
+    var modeSel = h('select');
+    [['words', 'Word by word'], ['chars', 'Character by character'], ['lines', 'Line by line']].forEach(function (o) {
+      modeSel.appendChild(h('option', { value: o[0] }, o[1]));
+    });
+    var ic = h('input', { type: 'checkbox' });
+    var iw = h('input', { type: 'checkbox' });
+    var opts = h('div', { 'class': 'tcmp-opts' });
+    var lMode = h('label', null, 'Compare: '); lMode.appendChild(modeSel); opts.appendChild(lMode);
+    var lIc = h('label'); lIc.appendChild(ic); lIc.appendChild(document.createTextNode('Ignore UPPER / lower case')); opts.appendChild(lIc);
+    var lIw = h('label'); lIw.appendChild(iw); lIw.appendChild(document.createTextNode('Ignore extra spaces')); opts.appendChild(lIw);
+    var r = res(box);
+    function counts() {
+      function cc(t) { return t.length + ' characters · ' + (t.match(/\S+/g) || []).length + ' words'; }
+      c1.textContent = cc(ta1.value); c2.textContent = cc(ta2.value);
+    }
+    function compare() {
+      counts();
+      r.innerHTML = '';
+      if (!ta1.value && !ta2.value) { r.appendChild(h('p', null, 'Type or paste text in both boxes — the differences appear here, marked in red.')); return; }
+      var d = TV.textDiff(ta1.value, ta2.value, { mode: modeSel.value, ignoreCase: ic.checked, ignoreSpace: iw.checked });
+      if (d.identical) {
+        r.appendChild(h('p', { 'class': 'tcmp-ok' }, '✅ Identical — both texts are exactly the same.'));
+        r.appendChild(h('p', null, 'Similarity: 100%'));
+        return;
+      }
+      var unit = modeSel.value === 'chars' ? 'characters' : modeSel.value === 'lines' ? 'lines' : 'words';
+      r.appendChild(h('p', { 'class': 'tcmp-warn' }, '⚠️ ' + d.groups + (d.groups === 1 ? ' difference' : ' differences') + ' found · ' + d.changedUnits + ' changed ' + unit + ' · Similarity: ' + d.similarity + '%'));
+      var leg = h('p', { 'class': 'tcmp-legend' });
+      leg.appendChild(h('span', { 'class': 'tcmp-del' }, 'Removed / different (in Text 1)'));
+      leg.appendChild(document.createTextNode('   '));
+      leg.appendChild(h('span', { 'class': 'tcmp-ins' }, 'Added (in Text 2)'));
+      r.appendChild(leg);
+      var out = h('div', { 'class': 'tcmp-out' });
+      if (d.mode === 'lines') {
+        d.lineOps.forEach(function (o) {
+          var cls = 'tcmp-line' + (o.type === 'del' ? ' tcmp-ld' : o.type === 'ins' ? ' tcmp-li' : '');
+          var row = h('div', { 'class': cls });
+          row.appendChild(h('span', { 'class': 'tcmp-sign' }, o.type === 'del' ? '−' : o.type === 'ins' ? '+' : ''));
+          row.appendChild(document.createTextNode(o.text === '' ? ' ' : o.text));
+          out.appendChild(row);
+        });
+      } else {
+        d.ops.forEach(function (o) {
+          if (o.type === 'eq') out.appendChild(document.createTextNode(o.text));
+          else out.appendChild(h('span', { 'class': o.type === 'del' ? 'tcmp-del' : 'tcmp-ins' }, o.text));
+        });
+      }
+      r.appendChild(out);
+    }
+    var timer = null;
+    function live() { counts(); clearTimeout(timer); timer = setTimeout(compare, 350); }
+    ta1.addEventListener('input', live); ta2.addEventListener('input', live);
+    modeSel.addEventListener('change', compare); ic.addEventListener('change', compare); iw.addEventListener('change', compare);
+    var row = h('div');
+    row.appendChild(btn('Compare', compare));
+    row.appendChild(btn('Swap', function () { var t = ta1.value; ta1.value = ta2.value; ta2.value = t; compare(); }));
+    row.appendChild(btn('Clear', function () { ta1.value = ''; ta2.value = ''; compare(); }));
+    row.appendChild(btn('Sample', function () {
+      ta1.value = 'The quick brown fox jumps over the lazy dog.';
+      ta2.value = 'The quick red fox jumps over the lazy dog.';
+      compare();
+    }));
+    box.appendChild(field('Text 1', ta1)); box.appendChild(c1);
+    box.appendChild(field('Text 2', ta2)); box.appendChild(c2);
+    box.appendChild(opts); box.appendChild(row);
+    box.appendChild(h('p', { 'class': 'tcmp-count' }, 'Private by design: your text is compared inside your browser — nothing is uploaded or stored.'));
+    compare();
+  }
+
   var BUILDERS = {
-    'word-counter': tWordCounter, 'character-counter': tCharCounter, 'text-case-converter': tCase,
+    'word-counter': tWordCounter, 'character-counter': tCharCounter, 'text-case-converter': tCase, 'text-compare': tTextCompare,
     'text-reverser': tReverse, 'remove-duplicate-lines': tDedupe, 'lorem-ipsum-generator': tLorem,
     'base64-encoder-decoder': tBase64, 'url-encoder-decoder': tUrl, 'json-formatter': tJson,
     'html-minifier': tHtmlMin, 'age-calculator': tAge, 'bmi-calculator': tBmi, 'loan-calculator': tLoan,
