@@ -3286,12 +3286,97 @@
       }
     };
   }
+  /* ---------- link-service brokers + resilient sessions (2026-12-27) ----------
+     The link way needs a signalling broker to introduce the two browsers.
+     Primary: our own broker (gearqo-signal, a small Cloudflare Worker that
+     speaks the PeerJS protocol). The free public PeerJS Cloud broker proved
+     unreliable — on 2026-12-27 it accepted registrations but killed the
+     sender's socket with a 1011 server error the moment it relayed a
+     connection offer, which is exactly the "The link service hit a problem
+     (network)" dead-end seen on a real phone. PeerJS Cloud remains as an
+     automatic fallback. A share link records which broker it was made on
+     (#c = ours, #x = cloud) so the receiver always goes to the same one.
+     Sessions below keep a Peer registered with quiet backoff retries: a
+     dropped broker socket shows a soft "reconnecting" status and recovers
+     by itself instead of dead-ending the user. */
+  var FT_BROKER_OURS = { host: 'gearqo-signal.webtechqo.workers.dev', port: 443, path: '/', secure: true, key: 'peerjs' };
+  var FT_RECOVERABLE = { network: 1, 'server-error': 1, 'socket-error': 1, 'socket-closed': 1, disconnected: 1, 'unavailable-id': 1 };
+  function ftSessionToken() { return 't' + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2); }
+  function ftNewPeerOn(broker, id, token) {
+    var o = null;
+    if (broker === 0) o = { host: FT_BROKER_OURS.host, port: FT_BROKER_OURS.port, path: FT_BROKER_OURS.path, secure: FT_BROKER_OURS.secure, key: FT_BROKER_OURS.key };
+    if (token) { o = o || {}; o.token = token; }
+    if (id) return o ? new Peer(id, o) : new Peer(id);
+    return o ? new Peer(o) : new Peer();
+  }
+  // cfg: {broker, id (null for anonymous), token, onOpen(peer, reconnected),
+  //       onPeerError(e), onState(state), onFatal(e)}
+  // 'peer-unavailable' is NOT a broker failure (it means the other side is
+  // not registered on this broker) and is passed straight to onPeerError.
+  function ftPeerSession(cfg) {
+    var dead = false, peer = null, timer = null, tries = 0, fails = 0, opened = false, fatalSent = false;
+    var BUDGET = 5; // fresh-peer attempts allowed before the first 'open'
+    function state(s) { if (cfg.onState) cfg.onState(s); }
+    function clearTimer() { if (timer) { clearTimeout(timer); timer = null; } }
+    function destroyPeer() { if (peer) { try { peer.destroy(); } catch (e) {} peer = null; } }
+    function fatal(e) { if (fatalSent) return; fatalSent = true; dead = true; clearTimer(); destroyPeer(); if (cfg.onFatal) cfg.onFatal(e); }
+    function backoff() { return [700, 1600, 3200, 6500, 12000, 20000][Math.min(fails, 5)]; }
+    function schedule(fn) { if (dead || timer) return; timer = setTimeout(function () { timer = null; fn(); }, backoff()); }
+    function launch() {
+      if (dead) return;
+      destroyPeer();
+      tries++;
+      var p;
+      try { p = ftNewPeerOn(cfg.broker, cfg.id || null, cfg.token); } catch (e) { schedule(launch); return; }
+      peer = p;
+      wire(p);
+    }
+    function recover() {
+      if (dead) return;
+      fails++;
+      state(opened ? 'reconnecting' : 'connecting');
+      schedule(function () {
+        if (dead) return;
+        if (peer && !peer.destroyed && peer.disconnected) {
+          // Socket-only reconnect: live data connections survive this.
+          try { peer.reconnect(); return; } catch (e) {}
+        }
+        launch();
+      });
+    }
+    function wire(p) {
+      p.on('open', function () {
+        var reconn = opened;
+        opened = true; tries = 0; fails = 0;
+        state('live');
+        cfg.onOpen(p, reconn);
+      });
+      p.on('error', function (e) {
+        var t = (e && e.type) || '';
+        if (t === 'peer-unavailable') { if (cfg.onPeerError) cfg.onPeerError(e); return; }
+        if (FT_RECOVERABLE[t]) {
+          if (!opened && tries >= BUDGET) { fatal(e); return; }
+          recover();
+          return;
+        }
+        if (cfg.onPeerError) cfg.onPeerError(e);
+      });
+      p.on('disconnected', function () { recover(); });
+    }
+    launch();
+    return {
+      broker: cfg.broker,
+      peer: function () { return peer; },
+      destroy: function () { dead = true; clearTimer(); destroyPeer(); }
+    };
+  }
+
   /* ---------- dedicated receive screen (share-link arrivals, 2026-12-25) ----------
      Opening a share link (#c=CODE, inside the Gearqo PWA scope, so on Android it
      opens inside the installed Gearqo app) lands on this clean receive-only view:
      file name + size, progress, save choice — no tool chrome. The code flow below
      it on the page keeps working exactly as before. */
-  function ftReceiveScreen(code, hasPeer) {
+  function ftReceiveScreen(code, hasPeer, brokerIdx) {
     var scr = h('div', { 'class': 'rs-overlay', id: 'ftRecvScreen' });
     var card = h('div', { 'class': 'rs-card' });
     card.appendChild(h('div', { 'class': 'rs-ic' }, '📥'));
@@ -3315,7 +3400,7 @@
     card.appendChild(h('p', { 'class': 'rs-keep' }, '🔒 Keep this page open until the transfer finishes — if it closes, the transfer stops and nothing is kept.'));
     var full = h('button', { type: 'button', 'class': 'rs-full' }, 'Use the full File Transfer tool instead');
     full.addEventListener('click', function () {
-      if (rsPeer) { try { rsPeer.destroy(); } catch (e) {} }
+      if (rsSession) { try { rsSession.destroy(); } catch (e) {} }
       if (scr.parentNode) scr.parentNode.removeChild(scr);
     });
     card.appendChild(full);
@@ -3352,32 +3437,40 @@
       }
     };
 
-    var rsPeer = null, rsTimer = null;
+    var rsSession = null, rsTimer = null, rsToken = ftSessionToken();
     function rsConnect() {
       err.textContent = ''; retry.style.display = 'none';
       if (!hasPeer) { err.textContent = 'The automatic link service could not be loaded on this device. Use the full tool (link below) — its backup code way needs no service at all.'; return; }
-      if (rsPeer) { try { rsPeer.destroy(); } catch (e) {} }
+      if (rsSession) { try { rsSession.destroy(); } catch (e) {} rsSession = null; }
       status.textContent = 'Connecting…';
-      var gotMeta = false;
-      rsPeer = new Peer();
-      rsPeer.on('open', function () {
-        var conn = rsPeer.connect('gearqo-ft-' + code, { reliable: true });
-        conn.on('open', function () {
-          status.textContent = 'Connected — waiting for the file…';
-          var ui2 = Object.create(ui);
-          ui2.fileInfo = function (mm) { gotMeta = true; ui.fileInfo(mm); };
-          ftAttachReceiver(ftPeerTransport(conn), ui2);
-          clearTimeout(rsTimer);
-          rsTimer = setTimeout(function () {
-            if (!gotMeta) { err.textContent = 'Connected, but no file arrived. Ask the sender to check their page is still open with the file chosen.'; retry.style.display = 'inline-block'; }
-          }, 25000);
-        });
-        conn.on('error', function () { err.textContent = 'The connection failed. Check your internet and try again.'; retry.style.display = 'inline-block'; });
-      });
-      rsPeer.on('error', function (e) {
-        if (e.type === 'peer-unavailable') err.textContent = 'That link is not live. Make sure the sender still has their page open, then connect again.';
-        else err.textContent = 'Could not connect (' + e.type + '). Check your internet, or use the full tool\u2019s backup code way.';
-        retry.style.display = 'inline-block';
+      var gotMeta = false, attached = false, connPeer = null;
+      rsSession = ftPeerSession({
+        broker: brokerIdx || 0, id: null, token: rsToken,
+        onOpen: function (p) {
+          if (attached || connPeer === p) return; // same peer re-opened: its queued offer still flushes
+          connPeer = p;
+          var conn = p.connect('gearqo-ft-' + code, { reliable: true });
+          conn.on('open', function () {
+            if (attached) return;
+            attached = true;
+            status.textContent = 'Connected — waiting for the file…';
+            var ui2 = Object.create(ui);
+            ui2.fileInfo = function (mm) { gotMeta = true; ui.fileInfo(mm); };
+            ftAttachReceiver(ftPeerTransport(conn), ui2);
+            clearTimeout(rsTimer);
+            rsTimer = setTimeout(function () {
+              if (!gotMeta) { err.textContent = 'Connected, but no file arrived. Ask the sender to check their page is still open with the file chosen.'; retry.style.display = 'inline-block'; }
+            }, 25000);
+          });
+          conn.on('error', function () { if (!attached) { err.textContent = 'The connection failed. Check your internet and try again.'; retry.style.display = 'inline-block'; } });
+        },
+        onPeerError: function (e) {
+          if (e.type === 'peer-unavailable') err.textContent = 'That link is not live. Make sure the sender still has their page open, then connect again.';
+          else err.textContent = 'Could not connect (' + e.type + '). Check your internet, or use the full tool\u2019s backup code way.';
+          retry.style.display = 'inline-block';
+        },
+        onState: function (s) { if (s === 'reconnecting' && !attached) status.textContent = 'The link service connection dropped — reconnecting…'; },
+        onFatal: function () { err.textContent = 'Could not reach the link service. Check your internet, then connect again.'; retry.style.display = 'inline-block'; }
       });
     }
     rsConnect();
@@ -3437,38 +3530,67 @@
     linkWrap.appendChild(field('Share link', linkIn)); linkWrap.appendChild(copyRow);
     linkWrap.appendChild(h('p', { style: 'margin:10px 0 2px' }, '…or tell them this code to type on this page:'));
     linkWrap.appendChild(bigCode);
-    var cancelBtn = btn('Cancel transfer', function () { if (sendHandle) sendHandle.cancel(); if (peer) { try { peer.destroy(); } catch (e) {} } sStatus.textContent = 'Cancelled. Create a new link to try again.'; sProg.hide(); });
+    var cancelBtn = btn('Cancel transfer', function () { if (sendHandle) sendHandle.cancel(); stopSendSession(); sStatus.textContent = 'Cancelled. Create a new link to try again.'; sProg.hide(); });
     linkWrap.appendChild(cancelBtn);
     sendPanel.appendChild(createBtn); sendPanel.appendChild(linkWrap);
     sendPanel.appendChild(sProg.el); sendPanel.appendChild(sStatus); sendPanel.appendChild(sErr);
     var sUI = ftSenderUI(sStatus, sErr, sProg);
-    var peer = null, sendHandle = null, idRetries = 0;
+    var peer = null, sendHandle = null;
+    var sendSession = null, sendBroker = 0, sendToken = null, sendWiredPeer = null;
     function pageUrl() { return location.href.split('#')[0]; }
+    function stopSendSession() {
+      if (sendSession) { try { sendSession.destroy(); } catch (e) {} sendSession = null; }
+      peer = null; sendWiredPeer = null;
+    }
     function startPeerSend() {
       if (!curFile) { sErr.textContent = 'Choose a file first.'; return; }
       if (!hasPeer) { sErr.textContent = 'The automatic link service could not be loaded (your network may be blocking it). Use the backup code way below — it needs no service at all.'; return; }
-      if (peer) { try { peer.destroy(); } catch (e) {} }
+      stopSendSession();
       sProg.hide(); sErr.textContent = '';
       var code = ftCode();
-      peer = new Peer('gearqo-ft-' + code);
-      peer.on('open', function () {
-        linkIn.value = pageUrl() + '#c=' + code;
-        bigCode.textContent = code.toUpperCase();
-        linkWrap.style.display = 'block';
-        sStatus.textContent = 'Your link is live. Waiting for the other person to open it… keep this page open.';
+      sendToken = ftSessionToken();
+      sendBroker = 0;
+      sStatus.textContent = 'Setting up your link…';
+      openSendSession(code);
+    }
+    function openSendSession(code) {
+      var broker = sendBroker;
+      sendSession = ftPeerSession({
+        broker: broker, id: 'gearqo-ft-' + code, token: sendToken,
+        onOpen: function (p, reconn) {
+          peer = p;
+          linkIn.value = pageUrl() + (broker === 0 ? '#c=' : '#x=') + code;
+          bigCode.textContent = code.toUpperCase();
+          linkWrap.style.display = 'block';
+          sErr.textContent = '';
+          sStatus.textContent = reconn
+            ? 'Reconnected — your link is live again. Waiting for the other person to open it… keep this page open.'
+            : 'Your link is live. Waiting for the other person to open it… keep this page open.';
+          if (sendWiredPeer !== p) {
+            sendWiredPeer = p;
+            p.on('connection', function (conn) {
+              conn.on('open', function () {
+                if (!curFile) { sErr.textContent = 'Choose the file again, then ask them to reconnect.'; return; }
+                sendHandle = ftAttachSender(ftPeerTransport(conn), curFile, sUI);
+              });
+            });
+          }
+        },
+        onPeerError: function () { /* e.g. a departed receiver — the sender just keeps waiting */ },
+        onState: function (s) {
+          if (s === 'reconnecting') sStatus.textContent = 'The link service connection dropped — reconnecting… your link stays the same, keep this page open.';
+          else if (s === 'connecting' && sendSession) sStatus.textContent = 'Setting up your link…';
+        },
+        onFatal: function () {
+          if (broker === 0) {
+            sendBroker = 1;
+            sStatus.textContent = 'Our link service is not answering — trying the backup service…';
+            openSendSession(code);
+          } else {
+            sErr.textContent = 'The link service hit a problem. Check your internet, or use the backup code way below.';
+          }
+        }
       });
-      peer.on('connection', function (conn) {
-        conn.on('open', function () {
-          if (!curFile) { sErr.textContent = 'Choose the file again, then ask them to reconnect.'; return; }
-          sendHandle = ftAttachSender(ftPeerTransport(conn), curFile, sUI);
-        });
-      });
-      peer.on('error', function (e) {
-        if (e.type === 'unavailable-id' && idRetries < 2) { idRetries++; startPeerSend(); return; }
-        if (e.type === 'peer-unavailable') return;
-        sErr.textContent = 'The link service hit a problem (' + e.type + '). Check your internet, or use the backup code way below.';
-      });
-      peer.on('disconnected', function () { try { peer.reconnect(); } catch (e) {} });
     }
 
     /* send — backup code way */
@@ -3526,38 +3648,57 @@
     var rDl = h('div', { style: 'display:none;margin-top:10px' });
     var rUI = ftReceiverUI(rStatus, rErr, rProg, rInfo, rDl);
     var codeIn = txt({ placeholder: 'e.g. K7M2QX', style: 'text-transform:uppercase' });
-    var rPeer = null, rTimer = null;
+    var rPeer = null, rTimer = null, rSession = null, rToken = ftSessionToken();
     recvPanel.appendChild(h('p', null, 'The sender gives you a link or a 6-letter code. Open the link (the code fills itself in), or type the code here, then tap Connect. Keep this page open until the file arrives.'));
     recvPanel.appendChild(field('Sender\u2019s code', codeIn));
+    function tryReceive(code, broker) {
+      if (rSession) { try { rSession.destroy(); } catch (e) {} rSession = null; }
+      var gotMeta = false, attached = false, connPeer = null;
+      rSession = ftPeerSession({
+        broker: broker, id: null, token: rToken,
+        onOpen: function (p) {
+          rPeer = p;
+          if (attached || connPeer === p) return; // same peer re-opened: its queued offer still flushes
+          connPeer = p;
+          var conn = p.connect('gearqo-ft-' + code, { reliable: true });
+          conn.on('open', function () {
+            if (attached) return;
+            attached = true;
+            rStatus.textContent = 'Connected — waiting for the file…';
+            var t = ftPeerTransport(conn);
+            var ui2 = Object.create(rUI);
+            var origFile = rUI.fileInfo;
+            ui2.fileInfo = function (m) { gotMeta = true; origFile(m); };
+            ftAttachReceiver(t, ui2);
+            clearTimeout(rTimer);
+            rTimer = setTimeout(function () {
+              if (!gotMeta) rErr.textContent = 'Connected, but no file arrived. Ask the sender to check their page is still open with the file chosen.';
+            }, 25000);
+          });
+          conn.on('error', function () { if (!attached) rErr.textContent = 'The connection failed. Check the code and try again.'; });
+        },
+        onPeerError: function (e) {
+          if (e.type === 'peer-unavailable') {
+            // The sender is not on this broker — a typed code does not say
+            // which service made it, so try the other one before giving up.
+            if (broker === 0) { tryReceive(code, 1); return; }
+            rErr.textContent = 'That code is not live. Check the code, and make sure the sender still has their page open — then try again.';
+          } else rErr.textContent = 'Could not connect (' + e.type + '). Check your internet, or use the backup code way below.';
+        },
+        onState: function (s) { if (s === 'reconnecting' && !attached) rStatus.textContent = 'The link service connection dropped — reconnecting…'; },
+        onFatal: function () {
+          if (broker === 0) { tryReceive(code, 1); return; }
+          rErr.textContent = 'Could not reach the link service. Check your internet, or use the backup code way below.';
+        }
+      });
+    }
     recvPanel.appendChild(btn('Connect', function () {
       var code = codeIn.value.trim().toLowerCase().replace(/[^a-z0-9]/g, '');
       if (code.length < 4) { rErr.textContent = 'Type the 6-letter code from the sender.'; return; }
       if (!hasPeer) { rErr.textContent = 'The automatic link service could not be loaded. Use the backup code way below — it needs no service at all.'; return; }
-      if (rPeer) { try { rPeer.destroy(); } catch (e) {} }
       rErr.textContent = ''; rInfo.style.display = 'none'; rDl.style.display = 'none'; rProg.hide();
       rStatus.textContent = 'Connecting…';
-      rPeer = new Peer();
-      var gotMeta = false;
-      rPeer.on('open', function () {
-        var conn = rPeer.connect('gearqo-ft-' + code, { reliable: true });
-        conn.on('open', function () {
-          rStatus.textContent = 'Connected — waiting for the file…';
-          var t = ftPeerTransport(conn);
-          var ui2 = Object.create(rUI);
-          var origFile = rUI.fileInfo;
-          ui2.fileInfo = function (m) { gotMeta = true; origFile(m); };
-          ftAttachReceiver(t, ui2);
-          clearTimeout(rTimer);
-          rTimer = setTimeout(function () {
-            if (!gotMeta) rErr.textContent = 'Connected, but no file arrived. Ask the sender to check their page is still open with the file chosen.';
-          }, 25000);
-        });
-        conn.on('error', function () { rErr.textContent = 'The connection failed. Check the code and try again.'; });
-      });
-      rPeer.on('error', function (e) {
-        if (e.type === 'peer-unavailable') rErr.textContent = 'That code is not live. Check the code, and make sure the sender still has their page open — then try again.';
-        else rErr.textContent = 'Could not connect (' + e.type + '). Check your internet, or use the backup code way below.';
-      });
+      tryReceive(code, 0);
     }));
     recvPanel.appendChild(rProg.el); recvPanel.appendChild(rInfo); recvPanel.appendChild(rDl);
     recvPanel.appendChild(rStatus); recvPanel.appendChild(rErr);
@@ -3601,13 +3742,16 @@
     rDet.appendChild(rmStatus); rDet.appendChild(rmErr);
     recvPanel.appendChild(rDet);
 
-    /* arriving from a share link */
-    var m = /#c=([a-z0-9]{4,})/i.exec(location.hash || '');
+    /* arriving from a share link: #c = made on our broker, #x = made on the
+       PeerJS Cloud fallback — the receiver must use the same one */
+    var mC = /#c=([a-z0-9]{4,})/i.exec(location.hash || '');
+    var mX = /#x=([a-z0-9]{4,})/i.exec(location.hash || '');
+    var m = mC || mX;
     if (m) {
       codeIn.value = m[1].toUpperCase();
       showTab(false);
       rStatus.textContent = 'A file is being shared with you — tap Connect to receive it.';
-      ftReceiveScreen(m[1].toLowerCase(), hasPeer);
+      ftReceiveScreen(m[1].toLowerCase(), hasPeer, mX ? 1 : 0);
     }
     if (!hasPeer) {
       sStatus.textContent = 'Note: the automatic link service did not load on this device — the backup code way (below, in each tab) still works and needs no service.';
