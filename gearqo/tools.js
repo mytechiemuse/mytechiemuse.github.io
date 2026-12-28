@@ -4766,6 +4766,26 @@ function textDiff(a, b, opts) {
       ] }
     ];
     var state = { fam: 'christmas', tpl: 'classic', size: 'post', greet: 'Merry Christmas', wish: '', from: '', photoImg: null };
+    /* Photographic AI backgrounds: bg.js (same folder) carries one photo background per
+       design and is loaded on demand; until it arrives — or if it fails — the drawn
+       scene below renders exactly as before. */
+    var BGIDS = ['classic', 'snowy', 'goldblack', 'cream', 'santa', 'village', 'minimal', 'wreath', 'bday-balloons', 'bday-cake', 'bday-bunting', 'bday-gold', 'ny-fireworks', 'ny-gold', 'ny-midnight', 'ny-bubbles', 'eid-night', 'eid-geo', 'diwali-diyas', 'diwali-rangoli', 'gen-floral', 'gen-party'];
+    var bgImgs = {};
+    function startBgLoad() {
+      var D = window.POSTER_BG_DATA; if (!D) return;
+      BGIDS.forEach(function (id) {
+        if (!D[id] || bgImgs[id]) return;
+        var im = new Image();
+        im.onload = function () { bgImgs[id] = im; if (state.tpl === id) render(); };
+        im.src = D[id];
+      });
+    }
+    function loadBgData() {
+      if (window.POSTER_BG_DATA) { startBgLoad(); return; }
+      var s = document.createElement('script');
+      s.src = 'bg.js'; s.async = true; s.onload = startBgLoad;
+      document.head.appendChild(s);
+    }
     function famObj() { for (var i = 0; i < FAMS.length; i++) if (FAMS[i].id === state.fam) return FAMS[i]; return FAMS[0]; }
     function famGreet() { return famObj().greet; }
 
@@ -5152,8 +5172,50 @@ function textDiff(a, b, opts) {
       var R = rng(42), i, x, y;
       var tpl = state.tpl;
       var SERIF = 'Georgia, "Times New Roman", serif', SANS = 'Arial, Helvetica, sans-serif';
-
-      if (tpl === 'classic') {
+      /* text styling when a photographic background carries the design */
+      function textOpts(id) {
+        var B = { greetSize: W * 0.105, greetWeight: '700', greetFont: SERIF, greetColor: '#ffffff', textColor: '#eef2ff', wishSize: W * 0.042, fromSize: W * 0.040, textFont: SANS, shadow: true };
+        var M = {
+          'classic': { greetColor: '#f7d774', gold: true, textColor: '#fdf6e0' },
+          'goldblack': { greetColor: '#e9c883', gold: true, textColor: '#d9c48f', shadow: false },
+          'cream': { greetColor: '#b01218', textColor: '#6b4f2a', shadow: false },
+          'santa': { greetWeight: '800', greetFont: SANS, textColor: '#ffe9c9' },
+          'village': { textColor: '#d7e6fa' },
+          'minimal': { greetSize: W * 0.082, greetWeight: '600', greetColor: '#2b2b2b', textColor: '#7a7261', shadow: false },
+          'wreath': { greetColor: '#f7e7bb', gold: true, textColor: '#f3ead2' },
+          'bday-balloons': { greetSize: W * 0.115, greetWeight: '800', greetFont: SANS, textColor: '#f3e8ff' },
+          'bday-cake': { greetSize: W * 0.11, greetWeight: '800', greetFont: SANS, greetColor: '#d6336c', textColor: '#7a4a21', shadow: false },
+          'bday-bunting': { greetSize: W * 0.115, greetWeight: '800', greetFont: SANS, textColor: '#d9f5ef' },
+          'bday-gold': { greetColor: '#e9c883', gold: true, textColor: '#d9c48f', shadow: false },
+          'ny-fireworks': { textColor: '#c7d6f5' },
+          'ny-gold': { greetColor: '#e9c883', gold: true, textColor: '#d9c48f', shadow: false },
+          'ny-midnight': { greetColor: '#dbeafe', textColor: '#b9cdf3' },
+          'ny-bubbles': { greetColor: '#8a6d1f', textColor: '#6b5a2a', shadow: false },
+          'eid-night': { greetColor: '#f7e7bb', gold: true, textColor: '#e6f2ec' },
+          'eid-geo': { greetColor: '#ffe9a8', gold: true, textColor: '#eaf5ee' },
+          'diwali-diyas': { greetColor: '#ffd76a', gold: true, textColor: '#ffe9c9' },
+          'diwali-rangoli': { greetColor: '#ffd76a', gold: true, textColor: '#f3e2ff' },
+          'gen-floral': { greetColor: '#7b2d5b', textColor: '#6d5c4d', shadow: false },
+          'gen-party': { greetSize: W * 0.11, greetWeight: '800', greetFont: SANS, textColor: '#f3e8ff' }
+        };
+        var o = M[id] || {}, k;
+        for (k in o) B[k] = o[k];
+        return B;
+      }
+      var bgIm = bgImgs[tpl] || null;
+      if (bgIm) {
+        /* photographic background: cover-fit, then a soft scrim so the words stay readable */
+        var biw = bgIm.naturalWidth || bgIm.width, bih = bgIm.naturalHeight || bgIm.height;
+        var bsc = Math.max(W / biw, H / bih), bdw = biw * bsc, bdh = bih * bsc;
+        cx.drawImage(bgIm, (W - bdw) / 2, (H - bdh) / 2, bdw, bdh);
+        var BGLIGHT = { cream: 1, 'bday-cake': 1, 'ny-bubbles': 1, minimal: 1, 'gen-floral': 1 };
+        var sg = cx.createLinearGradient(0, H * 0.50, 0, H);
+        if (BGLIGHT[tpl]) { sg.addColorStop(0, 'rgba(255,252,244,0)'); sg.addColorStop(0.55, 'rgba(255,252,244,.34)'); sg.addColorStop(1, 'rgba(255,252,244,.68)'); }
+        else { sg.addColorStop(0, 'rgba(0,0,0,0)'); sg.addColorStop(0.55, 'rgba(0,0,0,.32)'); sg.addColorStop(1, 'rgba(0,0,0,.60)'); }
+        cx.fillStyle = sg; cx.fillRect(0, H * 0.50, W, H * 0.50);
+        drawTexts(cx, W, yG, yW, yF, textOpts(tpl));
+      }
+      else if (tpl === 'classic') {
         var g = cx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#8f1220'); g.addColorStop(0.5, '#b01a28'); g.addColorStop(1, '#7a0d18');
         cx.fillStyle = g; cx.fillRect(0, 0, W, H);
         glowC(cx, W / 2, artY, W * 0.54, '255,176,102', 0.20);
@@ -5538,27 +5600,79 @@ function textDiff(a, b, opts) {
     }
 
     /* ---------- Prompt-led occasion detection ---------- */
+    /* Style words choose the design (photographic background + layout + colours) inside the
+       occasion. This is keyword matching that PICKS one of the built-in designs — nothing is
+       generated from the words. */
+    var POSTER_STYLE = [
+      { w: ['fireworks', 'firework'], fam: 'newyear', tpl: 'ny-fireworks' },
+      { w: ['rangoli'], fam: 'diwali', tpl: 'diwali-rangoli' },
+      { w: ['diya', 'diyas', 'lamp', 'lamps', 'deepam'], fam: 'diwali', tpl: 'diwali-diyas' },
+      { w: ['lantern', 'lanterns', 'crescent'], fam: 'eid', tpl: 'eid-night' },
+      { w: ['geometric', 'pattern', 'arabesque'], fam: 'eid', tpl: 'eid-geo' },
+      { w: ['santa'], fam: 'christmas', tpl: 'santa' },
+      { w: ['snow', 'snowy', 'winter'], fam: 'christmas', tpl: 'snowy' },
+      { w: ['village'], fam: 'christmas', tpl: 'village' },
+      { w: ['wreath', 'candle', 'candles'], fam: 'christmas', tpl: 'wreath' },
+      { w: ['minimal', 'simple', 'clean'], fam: 'christmas', tpl: 'minimal' },
+      { w: ['cream', 'ivory'], fam: 'christmas', tpl: 'cream' },
+      { w: ['balloon', 'balloons'], fam: 'birthday', tpl: 'bday-balloons' },
+      { w: ['cake'], fam: 'birthday', tpl: 'bday-cake' },
+      { w: ['bunting'], fam: 'birthday', tpl: 'bday-bunting' },
+      { w: ['floral', 'flower', 'flowers', 'rose', 'roses'], fam: 'generic', tpl: 'gen-floral' },
+      { w: ['confetti'], fam: 'generic', tpl: 'gen-party' },
+      { w: ['midnight'], fam: 'newyear', tpl: 'ny-midnight' },
+      { w: ['bubble', 'bubbles', 'champagne'], fam: 'newyear', tpl: 'ny-bubbles' },
+      { w: ['gold', 'golden', 'luxury', 'royal', 'grand', 'premium', 'elegant'], by: { christmas: 'goldblack', newyear: 'ny-gold', birthday: 'bday-gold', eid: 'eid-geo', diwali: 'diwali-diyas', generic: 'gen-party' } },
+      { w: ['red'], by: { christmas: 'classic', newyear: 'ny-fireworks', birthday: 'bday-balloons', eid: 'eid-night', diwali: 'diwali-diyas', generic: 'gen-party' } },
+      { w: ['blue'], by: { christmas: 'snowy', newyear: 'ny-midnight', birthday: 'bday-balloons', eid: 'eid-night', diwali: 'diwali-rangoli', generic: 'gen-party' } },
+      { w: ['green'], by: { christmas: 'wreath', newyear: 'ny-midnight', birthday: 'bday-bunting', eid: 'eid-geo', diwali: 'diwali-diyas', generic: 'gen-floral' } },
+      { w: ['pink'], by: { christmas: 'cream', newyear: 'ny-bubbles', birthday: 'bday-cake', eid: 'eid-night', diwali: 'diwali-rangoli', generic: 'gen-floral' } },
+      { w: ['purple', 'violet'], by: { christmas: 'snowy', newyear: 'ny-midnight', birthday: 'bday-balloons', eid: 'eid-night', diwali: 'diwali-rangoli', generic: 'gen-party' } },
+      { w: ['cute'], by: { christmas: 'santa', newyear: 'ny-bubbles', birthday: 'bday-cake', eid: 'eid-night', diwali: 'diwali-diyas', generic: 'gen-floral' } },
+      { w: ['party'], by: { christmas: 'classic', newyear: 'ny-fireworks', birthday: 'bday-bunting', eid: 'eid-night', diwali: 'diwali-diyas', generic: 'gen-party' } }
+    ];
+    function famOfTpl(id) { for (var i = 0; i < FAMS.length; i++) for (var j = 0; j < FAMS[i].tpls.length; j++) if (FAMS[i].tpls[j].id === id) return FAMS[i].id; return 'generic'; }
+    function styleFor(t, fam) {
+      for (var i = 0; i < POSTER_STYLE.length; i++) {
+        var e = POSTER_STYLE[i], hit = false;
+        for (var j = 0; j < e.w.length; j++) if (t.indexOf(' ' + e.w[j] + ' ') >= 0) { hit = true; break; }
+        if (!hit) continue;
+        if (fam) { if (e.fam === fam) return e.tpl; if (e.by && e.by[fam]) return e.by[fam]; }
+        else if (e.fam) return e.tpl;
+      }
+      return null;
+    }
     function detectPoster(text) {
       var raw = (text || '').trim();
       var t = ' ' + raw.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ') + ' ';
       function has() { for (var i = 0; i < arguments.length; i++) { if (t.indexOf(arguments[i]) >= 0) return true; } return false; }
       /* clear occasion keywords only — never guess a religion */
-      if (has(' christmas ', ' xmas ', ' santa ', ' noel ', ' merry christmas ')) return { fam: 'christmas' };
-      if (has(' eid ', ' ramadan ', ' ramzan ', ' iftar ', ' bakrid ', ' milad ', ' eid mubarak ', ' eid al ')) return { fam: 'eid' };
-      if (has(' diwali ', ' deepavali ', ' deepawali ', ' festival of lights ')) return { fam: 'diwali' };
-      if (has(' new year ', ' newyear ', ' happy new year ')) return { fam: 'newyear' };
-      if (has(' birthday ', ' bday ', ' born day ', ' birthday wishes ')) return { fam: 'birthday' };
-      if (has(' anniversary ')) return { fam: 'generic', greet: 'Happy Anniversary' };
-      if (has(' wedding ', ' marriage ')) return { fam: 'generic', greet: 'Happy Wedding' };
-      if (has(' engagement ')) return { fam: 'generic', greet: 'Congratulations' };
-      if (has(' pongal ')) return { fam: 'generic', greet: 'Happy Pongal' };
-      if (has(' onam ')) return { fam: 'generic', greet: 'Happy Onam' };
-      if (has(' congratulations ', ' congrats ', ' well done ', ' good luck ', ' best wishes ', ' thank you ', ' welcome ', ' farewell ', ' get well ')) return { fam: 'generic', greet: 'Congratulations' };
-      return null;
+      var fam = null, greet = null;
+      if (has(' christmas ', ' xmas ', ' santa ', ' noel ', ' merry christmas ')) fam = 'christmas';
+      else if (has(' eid ', ' ramadan ', ' ramzan ', ' iftar ', ' bakrid ', ' milad ', ' eid mubarak ', ' eid al ')) fam = 'eid';
+      else if (has(' diwali ', ' deepavali ', ' deepawali ', ' festival of lights ')) fam = 'diwali';
+      else if (has(' new year ', ' newyear ', ' happy new year ')) fam = 'newyear';
+      else if (has(' birthday ', ' bday ', ' born day ', ' birthday wishes ')) fam = 'birthday';
+      else if (has(' anniversary ')) { fam = 'generic'; greet = 'Happy Anniversary'; }
+      else if (has(' wedding ', ' marriage ')) { fam = 'generic'; greet = 'Happy Wedding'; }
+      else if (has(' engagement ')) { fam = 'generic'; greet = 'Congratulations'; }
+      else if (has(' pongal ')) { fam = 'generic'; greet = 'Happy Pongal'; }
+      else if (has(' onam ')) { fam = 'generic'; greet = 'Happy Onam'; }
+      else if (has(' congratulations ', ' congrats ', ' well done ', ' good luck ', ' best wishes ', ' thank you ', ' welcome ', ' farewell ', ' get well ')) { fam = 'generic'; greet = 'Congratulations'; }
+      if (!fam) {
+        var st0 = styleFor(t, null);
+        if (st0) return { fam: famOfTpl(st0), tpl: st0 };
+        return null;
+      }
+      var res = { fam: fam };
+      if (greet) res.greet = greet;
+      var stp = styleFor(t, fam);
+      if (stp) res.tpl = stp;
+      return res;
     }
 
     /* ---------- UI ---------- */
-    var promptIn = txt({ maxlength: '90', placeholder: 'Christmas wishes for my team · Birthday for my daughter · Eid Mubarak · Happy New Year…' });
+    var promptIn = txt({ maxlength: '90', placeholder: 'Happy New Year with gold fireworks · Birthday cake · Eid lanterns · Diwali diyas…' });
     promptIn.style.fontSize = '17px';
     var promptBtn = btn('✨ Create my poster', function () { applyPrompt(true); });
     promptBtn.type = 'button';
@@ -5570,15 +5684,15 @@ function textDiff(a, b, opts) {
         state.fam = d.fam;
         state.greet = d.greet || famObj().greet;
         gIn.value = state.greet;
-        wIn.placeholder = famObj().wishPh;
         state.tpl = famObj().tpls[0].id;
+        if (d.tpl) { for (var ti = 0; ti < famObj().tpls.length; ti++) if (famObj().tpls[ti].id === d.tpl) state.tpl = d.tpl; }
         buildTplRow(); markFam(); markTpl(); render();
-        out.textContent = 'Showing ' + famObj().name + ' designs first, with the greeting set to "' + state.greet + '". Every word below is editable — make it yours.';
+        var tnm = ''; famObj().tpls.forEach(function (tp) { if (tp.id === state.tpl) tnm = tp.name; });
+        out.textContent = 'Showing ' + famObj().name + ' designs first — the "' + tnm + '" design was picked for your words, with the greeting set to "' + state.greet + '". Every word below is editable — make it yours.';
       } else {
         state.fam = 'generic';
         state.greet = raw.length > 60 ? raw.slice(0, 60) : raw;
         gIn.value = state.greet;
-        wIn.placeholder = famObj().wishPh;
         state.tpl = famObj().tpls[0].id;
         buildTplRow(); markFam(); markTpl(); render();
         out.textContent = 'No set occasion matched, so here are celebration designs with your own words as the greeting. You can also pick any occasion below.';
@@ -5587,7 +5701,7 @@ function textDiff(a, b, opts) {
     promptIn.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); applyPrompt(true); } });
     promptIn.addEventListener('input', function () {
       var d = detectPoster(promptIn.value);
-      if (d && d.fam !== state.fam) applyPrompt(false);
+      if (d && (d.fam !== state.fam || (d.tpl && d.tpl !== state.tpl))) applyPrompt(false);
     });
 
     var famRow = h('div', { 'class': 'row', style: 'flex-wrap:wrap;gap:8px' });
@@ -5595,7 +5709,7 @@ function textDiff(a, b, opts) {
     FAMS.forEach(function (fm) {
       var b = btn(fm.name, function () {
         state.fam = fm.id; state.tpl = fm.tpls[0].id;
-        state.greet = fm.greet; gIn.value = fm.greet; wIn.placeholder = fm.wishPh;
+        state.greet = fm.greet; gIn.value = fm.greet;
         buildTplRow(); markFam(); markTpl(); render();
       });
       b.type = 'button'; b.style.flex = '1 1 28%';
@@ -5645,7 +5759,7 @@ function textDiff(a, b, opts) {
       });
     }
     var gIn = txt({ value: 'Merry Christmas', maxlength: '60', placeholder: 'Greeting line' });
-    var wIn = txt({ maxlength: '110', placeholder: 'Wishing you joy, health and happiness this Christmas' });
+    var wIn = txt({ maxlength: '110', placeholder: 'Your wishes line (optional)' });
     var fIn = txt({ maxlength: '48', placeholder: 'Your name (optional)' });
     [gIn, wIn, fIn].forEach(function (inp, ix) {
       inp.addEventListener('input', function () {
@@ -5683,7 +5797,7 @@ function textDiff(a, b, opts) {
     box.appendChild(h('p', { style: 'margin:2px 0 4px;color:#9aa7ba;font-size:14.5px' }, 'Your photo stays on your device — it is placed on the poster in your browser and never uploaded.'));
     box.appendChild(h('h3', { style: 'margin:14px 0 6px' }, '5 · Your words'));
     var r1 = h('div', { 'class': 'row' }); r1.appendChild(field('Greeting', gIn)); box.appendChild(r1);
-    var r2 = h('div', { 'class': 'row' }); r2.appendChild(field('Wishes / message (optional)', wIn)); box.appendChild(r2);
+    var r2 = h('div', { 'class': 'row' }); r2.appendChild(field('Your wishes line (optional)', wIn)); box.appendChild(r2);
     var r3 = h('div', { 'class': 'row' }); r3.appendChild(field('From (optional)', fIn)); box.appendChild(r3);
     box.appendChild(cv);
     box.appendChild(btn('⬇ Download PNG', function () {
@@ -5693,7 +5807,8 @@ function textDiff(a, b, opts) {
       out.textContent = 'Poster saved: ' + dim[0] + ' × ' + dim[1] + ' px PNG. Share it anywhere — WhatsApp, Instagram or as your phone wallpaper.';
     }));
     buildTplRow(); markFam(); markTpl(); markSize(); render();
-    out.textContent = 'Start with the prompt: tell us the occasion and the right designs and greeting appear. Your poster updates live as you type.';
+    loadBgData();
+    out.textContent = 'Start with the prompt: tell us the occasion — add style words like gold, fireworks, floral or minimal and the matching design is picked for you. Your poster updates live as you type.';
   }
 
   function tPlaceholder(box) {
