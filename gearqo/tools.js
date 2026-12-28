@@ -4729,25 +4729,11 @@ function textDiff(a, b, opts) {
     /* ---------- Poster Maker — prompt-led, all occasions (all artwork drawn in code; no images) ---------- */
   function tChristmasPoster(box) {
     var out = res(box);
+    /* SEASON DEFAULT (owner, 2026-12-28): New Year is listed FIRST and is the default
+       occasion while the season lasts. REVISIT AFTER 2 JAN - change the default occasion
+       (state.fam / state.tpl / state.greet and the gIn value below) and reorder FAMS
+       for the next season. */
     var FAMS = [
-      { id: 'christmas', name: 'Christmas', greet: 'Merry Christmas', wishPh: 'Wishing you joy, health and happiness this Christmas', tpls: [
-        { id: 'classic', name: 'Classic Red & Gold' },
-        { id: 'snowy', name: 'Snowy Night' },
-        { id: 'goldblack', name: 'Gold on Black' },
-        { id: 'cream', name: 'Cream & Ornaments' },
-        { id: 'santa', name: 'Cute Santa' },
-        { id: 'village', name: 'Snow Village' },
-        { id: 'minimal', name: 'Minimal White & Gold' },
-        { id: 'wreath', name: 'Wreath & Candles' },
-        { id: 'xmas-cabin', name: 'Cosy Cabin' }
-      ] },
-      { id: 'birthday', name: 'Birthday', greet: 'Happy Birthday', wishPh: 'Wishing you a wonderful day and a great year ahead', tpls: [
-        { id: 'bday-balloons', name: 'Balloons & Confetti' },
-        { id: 'bday-cake', name: 'Birthday Cake' },
-        { id: 'bday-bunting', name: 'Party Bunting' },
-        { id: 'bday-gold', name: 'Gold Celebration' },
-        { id: 'bday-neon', name: 'Neon Party' }
-      ] },
       { id: 'newyear', name: 'New Year', greet: 'Happy New Year', wishPh: 'Wishing you health, happiness and success in the year ahead', tpls: [
         { id: 'ny-fireworks', name: 'Fireworks Night' },
         { id: 'ny-gold', name: 'Golden Sparkle' },
@@ -4759,6 +4745,13 @@ function textDiff(a, b, opts) {
         { id: 'ny-lanterns', name: 'Sky Lanterns' },
         { id: 'ny-rose', name: 'Rose Gold Party' }
       ] },
+      { id: 'birthday', name: 'Birthday', greet: 'Happy Birthday', wishPh: 'Wishing you a wonderful day and a great year ahead', tpls: [
+        { id: 'bday-balloons', name: 'Balloons & Confetti' },
+        { id: 'bday-cake', name: 'Birthday Cake' },
+        { id: 'bday-bunting', name: 'Party Bunting' },
+        { id: 'bday-gold', name: 'Gold Celebration' },
+        { id: 'bday-neon', name: 'Neon Party' }
+      ] },
       { id: 'eid', name: 'Eid', greet: 'Eid Mubarak', wishPh: 'Wishing you and your family peace, health and blessings', tpls: [
         { id: 'eid-night', name: 'Crescent & Lanterns' },
         { id: 'eid-geo', name: 'Geometric Gold' },
@@ -4769,13 +4762,32 @@ function textDiff(a, b, opts) {
         { id: 'diwali-rangoli', name: 'Rangoli Gold' },
         { id: 'diwali-marigold', name: 'Marigold Lights' }
       ] },
+      { id: 'christmas', name: 'Christmas', greet: 'Merry Christmas', wishPh: 'Wishing you joy, health and happiness this Christmas', tpls: [
+        { id: 'classic', name: 'Classic Red & Gold' },
+        { id: 'snowy', name: 'Snowy Night' },
+        { id: 'goldblack', name: 'Gold on Black' },
+        { id: 'cream', name: 'Cream & Ornaments' },
+        { id: 'santa', name: 'Cute Santa' },
+        { id: 'village', name: 'Snow Village' },
+        { id: 'minimal', name: 'Minimal White & Gold' },
+        { id: 'wreath', name: 'Wreath & Candles' },
+        { id: 'xmas-cabin', name: 'Cosy Cabin' }
+      ] },
       { id: 'generic', name: 'Celebration', greet: 'Congratulations', wishPh: 'Wishing you every happiness', tpls: [
         { id: 'gen-floral', name: 'Floral Frame' },
         { id: 'gen-party', name: 'Confetti Party' },
         { id: 'gen-garden', name: 'Garden Lights' }
       ] }
     ];
-    var state = { fam: 'christmas', tpl: 'classic', size: 'post', greet: 'Merry Christmas', wish: '', from: '', photoImg: null, bg: null, accent: null };
+    var state = { fam: 'newyear', tpl: 'ny-fireworks', size: 'post', greet: 'Happy New Year', wish: '', from: '', photoImg: null, bg: null, accent: null, font: '', photoShape: 'round', photoZoom: 1 };
+    /* user text-font choices: system font stacks only (no webfonts are loaded on the
+       page), each ending in a generic family so canvas always renders them */
+    var POSTER_FONTS = {
+      serif: 'Georgia, "Times New Roman", serif',
+      display: '"Arial Black", "Arial Bold", Arial, sans-serif',
+      hand: '"Segoe Print", "Bradley Hand", "Comic Sans MS", cursive',
+      sans: 'Arial, Helvetica, sans-serif'
+    };
     /* Photographic AI backgrounds: bg.js (same folder) carries one photo background per
        design and is loaded on demand; until it arrives — or if it fails — the drawn
        scene below renders exactly as before. */
@@ -5133,6 +5145,8 @@ function textDiff(a, b, opts) {
           accentGold: o.gold ? state.accent : null
         });
       }
+      /* user font choice (v3): one family for greeting, wishes and from lines */
+      if (state.font && POSTER_FONTS[state.font]) { o = Object.assign({}, o, { greetFont: POSTER_FONTS[state.font], textFont: POSTER_FONTS[state.font] }); }
       var fs = fitFont(cx, g, W * (o.gold ? 0.84 : 0.88), o.greetSize, o.greetWeight, o.greetFont);
       if (o.gold) {
         var gg = cx.createLinearGradient(0, yG - fs * 0.58, 0, yG + fs * 0.58);
@@ -5193,7 +5207,7 @@ function textDiff(a, b, opts) {
       if (!tall) { artY = H * 0.40; artS = H * 0.46; yG = H * 0.755; yW = H * 0.845; yF = H * 0.925; }
       else if (wall) { artY = H * 0.47; artS = H * 0.30; yG = H * 0.735; yW = H * 0.805; yF = H * 0.875; }
       else { artY = H * 0.38; artS = H * 0.30; yG = H * 0.665; yW = H * 0.735; yF = H * 0.805; }
-      /* with a photo, the artwork makes room for a circular photo frame above the greeting
+      /* with a photo, the artwork makes room for a photo frame above the greeting
          (on Wallpaper the frame sits below the quiet top band, with the artwork) */
       if (state.photoImg) {
         if (!tall) { artY = H * 0.335; artS = H * 0.35; yG = H * 0.80; yW = H * 0.87; yF = H * 0.935; }
@@ -5633,32 +5647,50 @@ function textDiff(a, b, opts) {
       else if (wall) { r = W * 0.125; cy = H * 0.685; }
       else { r = W * 0.125; cy = H * 0.585; }
       var px = W / 2;
+      var square = state.photoShape === 'square';
+      var cr = r * 0.30; /* corner radius of the square frame */
+      function shapePath(off) {
+        /* outline of the photo frame shape, grown by off px on every side */
+        cx.beginPath();
+        if (square) roundRect(cx, px - r - off, cy - r - off, 2 * (r + off), 2 * (r + off), Math.max(1, cr + off));
+        else cx.arc(px, cy, r + off, 0, 7);
+      }
       var FCOL = { 'cream': '#b01218', 'bday-cake': '#d6336c', 'gen-floral': '#7b2d5b', 'ny-rose': '#9c3d54', 'minimal': '#8a6d1f', 'ny-bubbles': '#8a6d1f' };
       var fcol = state.accent || FCOL[state.tpl] || '#e9c883';
       var frgb = hx(fcol);
       cx.save();
-      cx.beginPath(); cx.arc(px, cy + r * 0.05, r + 5, 0, 7); cx.fillStyle = 'rgba(0,0,0,.28)'; cx.fill();
+      cx.save(); cx.translate(0, r * 0.05); shapePath(5); cx.fillStyle = 'rgba(0,0,0,.28)'; cx.fill(); cx.restore();
       glowC(cx, px, cy, r * 1.65, frgb[0] + ',' + frgb[1] + ',' + frgb[2], 0.28);
-      cx.beginPath(); cx.arc(px, cy, r, 0, 7); cx.clip();
+      shapePath(0); cx.clip();
       var iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
-      var s = Math.max((2 * r) / iw, (2 * r) / ih), dw = iw * s, dh = ih * s;
+      var zoom = state.photoZoom || 1;
+      var sc = Math.max((2 * r) / iw, (2 * r) / ih) * zoom, dw = iw * sc, dh = ih * sc;
       cx.drawImage(img, px - dw / 2, cy - dh / 2, dw, dh);
       cx.restore();
       cx.save();
       /* designed frame: metallic gradient band in the design's colour (or the user's accent),
-         a bright hairline inside the photo edge, a fine outer ring, and sparkle accents */
+         a bright hairline inside the photo edge, a fine outer ring, and sparkle accents -
+         the same treatment follows the round or the square shape */
       var lw2 = Math.max(5, W * 0.009);
       var frg = cx.createLinearGradient(px - r, cy - r, px + r, cy + r);
       frg.addColorStop(0, lighten(fcol, 0.5)); frg.addColorStop(0.38, fcol); frg.addColorStop(0.62, darken(fcol, 0.22)); frg.addColorStop(0.82, lighten(fcol, 0.35)); frg.addColorStop(1, darken(fcol, 0.1));
-      cx.beginPath(); cx.arc(px, cy, r + lw2 / 2 + 1, 0, 7); cx.strokeStyle = frg; cx.lineWidth = lw2; cx.stroke();
-      cx.beginPath(); cx.arc(px, cy, r - 2, 0, 7); cx.strokeStyle = 'rgba(255,255,255,.55)'; cx.lineWidth = 1.6; cx.stroke();
-      cx.beginPath(); cx.arc(px, cy, r + lw2 + 5, 0, 7); cx.strokeStyle = mixc(fcol, '#ffffff', 0.3); cx.globalAlpha = 0.55; cx.lineWidth = 1.6; cx.stroke();
+      shapePath(lw2 / 2 + 1); cx.strokeStyle = frg; cx.lineWidth = lw2; cx.stroke();
+      shapePath(-2); cx.strokeStyle = 'rgba(255,255,255,.55)'; cx.lineWidth = 1.6; cx.stroke();
+      shapePath(lw2 + 5); cx.strokeStyle = mixc(fcol, '#ffffff', 0.3); cx.globalAlpha = 0.55; cx.lineWidth = 1.6; cx.stroke();
       cx.globalAlpha = 1;
-      var sdx = (r + lw2 + 12) * 0.7071;
-      sparkle(cx, px - sdx, cy - sdx, W * 0.013, lighten(fcol, 0.45), 0.95);
-      sparkle(cx, px + sdx, cy - sdx, W * 0.013, lighten(fcol, 0.45), 0.95);
-      sparkle(cx, px - sdx, cy + sdx, W * 0.010, lighten(fcol, 0.45), 0.8);
-      sparkle(cx, px + sdx, cy + sdx, W * 0.010, lighten(fcol, 0.45), 0.8);
+      if (square) {
+        var sco = r + lw2 + 11;
+        sparkle(cx, px - sco, cy - sco, W * 0.013, lighten(fcol, 0.45), 0.95);
+        sparkle(cx, px + sco, cy - sco, W * 0.013, lighten(fcol, 0.45), 0.95);
+        sparkle(cx, px - sco, cy + sco, W * 0.010, lighten(fcol, 0.45), 0.8);
+        sparkle(cx, px + sco, cy + sco, W * 0.010, lighten(fcol, 0.45), 0.8);
+      } else {
+        var sdx = (r + lw2 + 12) * 0.7071;
+        sparkle(cx, px - sdx, cy - sdx, W * 0.013, lighten(fcol, 0.45), 0.95);
+        sparkle(cx, px + sdx, cy - sdx, W * 0.013, lighten(fcol, 0.45), 0.95);
+        sparkle(cx, px - sdx, cy + sdx, W * 0.010, lighten(fcol, 0.45), 0.8);
+        sparkle(cx, px + sdx, cy + sdx, W * 0.010, lighten(fcol, 0.45), 0.8);
+      }
       cx.restore();
     }
     function roundRect(cx, x, y, w, h2, r) {
@@ -5897,7 +5929,7 @@ function textDiff(a, b, opts) {
         e.b.style.transform = on ? 'scale(1.12)' : '';
       });
     }
-    var gIn = txt({ value: 'Merry Christmas', maxlength: '60', placeholder: 'Greeting line' });
+    var gIn = txt({ value: 'Happy New Year', maxlength: '60', placeholder: 'Greeting line' });
     var wIn = txt({ maxlength: '110', placeholder: 'Your wishes line (optional)' });
     var fIn = txt({ maxlength: '48', placeholder: 'Your name (optional)' });
     [gIn, wIn, fIn].forEach(function (inp, ix) {
@@ -5906,22 +5938,54 @@ function textDiff(a, b, opts) {
         render();
       });
     });
+    /* text font picker (v3): curated system-font stacks, previewed in the select */
+    var fontSel = h('select', { 'aria-label': 'Text font' });
+    [['', 'Design\u2019s own font'], ['serif', 'Elegant Serif'], ['display', 'Bold Display'], ['hand', 'Handwritten style'], ['sans', 'Clean Sans']].forEach(function (pr) {
+      var op = h('option', { value: pr[0] }, pr[1]);
+      if (pr[0] && POSTER_FONTS[pr[0]]) op.style.fontFamily = POSTER_FONTS[pr[0]];
+      fontSel.appendChild(op);
+    });
+    fontSel.addEventListener('change', function () {
+      state.font = fontSel.value; render();
+      out.textContent = state.font ? 'Text font set - your greeting, wishes line and name now use it, on the poster and in the download.' : 'Back to the design\u2019s own font.';
+    });
     var pIn = h('input', { type: 'file', accept: 'image/*' });
     pIn.style.display = 'none';
     var pBtn = btn('📷 Add your photo', function () { pIn.click(); });
     pBtn.type = 'button';
-    var pRm = btn('Remove photo', function () { state.photoImg = null; pIn.value = ''; pRm.style.display = 'none'; pBtn.textContent = '📷 Add your photo'; render(); out.textContent = 'Photo removed — the poster is back to the artwork-only design.'; });
+    var pRm = btn('Remove photo', function () { state.photoImg = null; pIn.value = ''; pRm.style.display = 'none'; photoCtl.style.display = 'none'; pBtn.textContent = '📷 Add your photo'; render(); out.textContent = 'Photo removed — the poster is back to the artwork-only design.'; });
     pRm.type = 'button'; pRm.style.display = 'none';
     pIn.addEventListener('change', function () {
       var f = pIn.files && pIn.files[0]; if (!f) return;
       var url = URL.createObjectURL(f), im = new Image();
-      im.onload = function () { state.photoImg = im; pRm.style.display = ''; pBtn.textContent = '📷 Change photo'; render(); out.textContent = 'Photo added — it is placed on the poster right here on your device and is never uploaded.'; };
+      im.onload = function () { state.photoImg = im; pRm.style.display = ''; photoCtl.style.display = ''; pBtn.textContent = '📷 Change photo'; render(); out.textContent = 'Photo added — it is placed on the poster right here on your device and is never uploaded.'; };
       im.onerror = function () { URL.revokeObjectURL(url); out.textContent = 'That file could not be read as an image — please pick a JPG or PNG photo.'; };
       im.src = url;
     });
     var pRow = h('div', { 'class': 'row', style: 'flex-wrap:wrap;gap:8px' });
     pRow.appendChild(pBtn); pRow.appendChild(pRm); pRow.appendChild(pIn);
-    box.appendChild(h('p', { style: 'margin:2px 0 8px;color:#9aa7ba;font-size:14.5px' }, 'Tell us what your poster is for, pick a design, mix in any background and colours you like, add your photo if you like, type your words, and download a finished poster. Everything happens in your browser — your photo stays on your device and nothing is uploaded.'));
+    /* photo frame controls (v3): shape (round / square) + zoom inside the frame;
+       shown only while a photo is placed */
+    var photoCtl = h('div', { style: 'display:none;margin-top:8px' });
+    var shapeRow = h('div', { 'class': 'row', style: 'flex-wrap:wrap;gap:8px' });
+    var shapeBtns = {};
+    [['round', 'Round frame'], ['square', 'Square frame']].forEach(function (pr) {
+      var b = btn(pr[1], function () { state.photoShape = pr[0]; markShape(); render(); });
+      b.type = 'button'; b.style.flex = '1 1 40%';
+      shapeBtns[pr[0]] = b; shapeRow.appendChild(b);
+    });
+    function markShape() {
+      Object.keys(shapeBtns).forEach(function (k) {
+        var b = shapeBtns[k], on = state.photoShape === k;
+        b.style.background = on ? 'linear-gradient(180deg,#f7e7bb,#cfa14f)' : '#1a2030';
+        b.style.color = on ? '#171106' : '#e8e4da';
+        b.style.border = on ? '' : '1px solid #3a4358';
+      });
+    }
+    var zoomIn = h('input', { type: 'range', min: '1', max: '2.5', step: '0.05', value: '1', style: 'width:100%' });
+    zoomIn.addEventListener('input', function () { state.photoZoom = parseFloat(zoomIn.value) || 1; render(); });
+    var zoomRow = h('div', { 'class': 'row' }); zoomRow.appendChild(field('Photo zoom - make the photo bigger in its frame', zoomIn));
+    photoCtl.appendChild(shapeRow); photoCtl.appendChild(zoomRow);
     box.appendChild(h('h3', { style: 'margin:10px 0 6px' }, 'What is your poster for?'));
     var pr1 = h('div', { 'class': 'row' }); pr1.appendChild(field('Your occasion', promptIn)); box.appendChild(pr1);
     var pr2 = h('div', { 'class': 'row' }); pr2.appendChild(promptBtn); box.appendChild(pr2);
@@ -5939,11 +6003,13 @@ function textDiff(a, b, opts) {
     box.appendChild(sizeRow);
     box.appendChild(h('h3', { style: 'margin:14px 0 6px' }, '6 · Add your photo (optional)'));
     box.appendChild(pRow);
+    box.appendChild(photoCtl);
     box.appendChild(h('p', { style: 'margin:2px 0 4px;color:#9aa7ba;font-size:14.5px' }, 'Your photo stays on your device — it is placed on the poster in your browser and never uploaded.'));
     box.appendChild(h('h3', { style: 'margin:14px 0 6px' }, '7 · Your words'));
     var r1 = h('div', { 'class': 'row' }); r1.appendChild(field('Greeting', gIn)); box.appendChild(r1);
     var r2 = h('div', { 'class': 'row' }); r2.appendChild(field('Your wishes line (optional)', wIn)); box.appendChild(r2);
     var r3 = h('div', { 'class': 'row' }); r3.appendChild(field('From (optional)', fIn)); box.appendChild(r3);
+    var r4 = h('div', { 'class': 'row' }); r4.appendChild(field('Text font', fontSel)); box.appendChild(r4);
     box.appendChild(cv);
     box.appendChild(btn('⬇ Download PNG', function () {
       render();
@@ -5951,7 +6017,7 @@ function textDiff(a, b, opts) {
       download(cv.toDataURL('image/png'), 'poster-' + state.tpl + '-' + dim[0] + 'x' + dim[1] + '.png');
       out.textContent = 'Poster saved: ' + dim[0] + ' × ' + dim[1] + ' px PNG. Share it anywhere — WhatsApp, Instagram or as your phone wallpaper.';
     }));
-    buildTplRow(); markFam(); markTpl(); markSize(); buildBgRow(); markAccent(); render();
+    buildTplRow(); markFam(); markTpl(); markSize(); buildBgRow(); markAccent(); markShape(); render();
     loadBgData();
     out.textContent = 'Start with the prompt: tell us the occasion — add style words like gold, fireworks, floral or minimal and the matching design is picked for you. Your poster updates live as you type.';
   }
