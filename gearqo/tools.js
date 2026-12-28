@@ -2303,29 +2303,173 @@ function textDiff(a, b, opts) {
     out.textContent = 'Take a photo of any paper — bill, certificate, notes — and turn it into a clean scan. Everything happens on your device.';
   }
   function tNotes(box) {
-    var out = res(box);
     var KEY = 'gearqo-notes';
-    var title = h('input', { type: 'text', placeholder: 'Note title' });
-    var body = h('textarea', { rows: '6', placeholder: 'Write your note…' });
+    var saveTimer = null;
+    var notes = load();
+    var currentId = null;
+
+    function uid() { return 'n' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36); }
+    function load() {
+      var a = [];
+      try { a = JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { a = []; }
+      if (!Array.isArray(a)) a = [];
+      a.forEach(function (n) {
+        if (!n.id) n.id = uid();
+        if (!n.u) n.u = Date.now();
+        if (typeof n.t !== 'string') n.t = '';
+        if (typeof n.b !== 'string') n.b = '';
+      });
+      a.sort(function (x, y) { return y.u - x.u; });
+      return a;
+    }
+    function persist() {
+      try { localStorage.setItem(KEY, JSON.stringify(notes)); return true; } catch (e) { return false; }
+    }
+    function current() {
+      for (var i = 0; i < notes.length; i++) if (notes[i].id === currentId) return notes[i];
+      return null;
+    }
+    function relTime(ts) {
+      var s = Math.floor((Date.now() - ts) / 1000);
+      if (s < 45) return 'just now';
+      var m = Math.floor(s / 60);
+      if (m < 60) return m + (m === 1 ? ' minute ago' : ' minutes ago');
+      var hh = Math.floor(m / 60);
+      if (hh < 24) return hh + (hh === 1 ? ' hour ago' : ' hours ago');
+      var d = Math.floor(hh / 24);
+      if (d < 30) return d + (d === 1 ? ' day ago' : ' days ago');
+      var dt = new Date(ts);
+      return dt.getDate() + '/' + (dt.getMonth() + 1) + '/' + dt.getFullYear();
+    }
+    function wordCount(v) { var t = v.trim(); return t === '' ? 0 : t.split(/\s+/).length; }
+
+    var topRow = h('div', { style: 'display:flex;align-items:center;gap:10px;flex-wrap:wrap' });
+    var newBtn = btn('New note', function () { newNote(); });
+    var saved = h('span', { style: 'margin-left:auto;font-size:.85rem;color:#9fe8b1', 'aria-live': 'polite' }, '');
+    topRow.appendChild(newBtn); topRow.appendChild(saved);
+    box.appendChild(topRow);
+
+    var title = h('input', { type: 'text', placeholder: 'Note title', 'aria-label': 'Note title', style: 'display:block;width:100%;max-width:100%;padding:10px;border:1px solid #2a3757;border-radius:8px;font:inherit;font-weight:700;margin-top:4px;background:#0b1120;color:#eef2ff' });
+    var body = h('textarea', { rows: '12', placeholder: 'Write your note…', 'aria-label': 'Note text', style: 'line-height:1.55' });
+    box.appendChild(field('Title', title));
+    box.appendChild(field('Note', body));
+
+    var meta = h('div', { style: 'display:flex;gap:14px;flex-wrap:wrap;font-size:.85rem;color:#9aa7ba;margin-top:6px' });
+    var counts = h('span'); var edited = h('span');
+    meta.appendChild(counts); meta.appendChild(edited);
+    box.appendChild(meta);
+
+    var btnRow = h('div');
+    btnRow.appendChild(btn('Download .txt', function () { download(); }));
+    btnRow.appendChild(btn('Copy', function () { copyNote(); }));
+    btnRow.appendChild(btn('Clear', function () { clearNote(); }));
+    box.appendChild(btnRow);
+
+    var listHead = h('h3', { style: 'margin:18px 0 6px;font-size:1rem;color:#f5edd8' }, 'Your notes');
     var list = h('div');
-    function load() { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { return []; } }
-    function saveAll(a) { try { localStorage.setItem(KEY, JSON.stringify(a)); } catch (e) {} }
-    function render() {
-      var a = load(); list.innerHTML = '';
-      if (!a.length) { list.appendChild(h('p', null, 'No saved notes yet.')); return; }
-      a.forEach(function(n, i) {
-        var row = h('div', { style: 'display:flex;gap:8px;align-items:center;margin:6px 0' });
-        row.appendChild(h('b', { style: 'flex:1' }, n.t || 'Untitled'));
-        row.appendChild(btn('Open', function(){ title.value = n.t; body.value = n.b; }));
-        row.appendChild(btn('Delete', function(){ var x = load(); x.splice(i, 1); saveAll(x); render(); }));
+    box.appendChild(listHead); box.appendChild(list);
+
+    function setSaved(txt, warn) {
+      saved.textContent = txt;
+      saved.style.color = warn ? '#f0a3a3' : '#9fe8b1';
+    }
+    function updateMeta() {
+      var v = body.value;
+      counts.textContent = v.length + (v.length === 1 ? ' character' : ' characters') + ' · ' + wordCount(v) + (wordCount(v) === 1 ? ' word' : ' words');
+      var n = current();
+      edited.textContent = n ? 'Last edited ' + relTime(n.u) : '';
+    }
+    function renderList() {
+      list.innerHTML = '';
+      listHead.textContent = 'Your notes (' + notes.length + ')';
+      if (!notes.length) { list.appendChild(h('p', { style: 'color:#9aa7ba;margin:4px 0' }, 'No notes yet. Start writing above — your note saves itself as you type.')); return; }
+      notes.forEach(function (n) {
+        var row = h('div', { style: 'display:flex;align-items:center;gap:8px;border:1px solid ' + (n.id === currentId ? '#cfa14f' : '#2a3757') + ';background:' + (n.id === currentId ? 'rgba(236,201,135,.07)' : '#0b1120') + ';border-radius:10px;padding:9px 10px;margin:7px 0' });
+        var open = h('button', { type: 'button', style: 'flex:1;min-width:0;background:none;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer;padding:0' });
+        var t = h('b', { style: 'display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis' }, n.t || 'Untitled note');
+        var snip = (n.b || '').replace(/\s+/g, ' ').trim();
+        var sub = h('span', { style: 'display:block;font-size:.8rem;color:#9aa7ba;white-space:nowrap;overflow:hidden;text-overflow:ellipsis' }, 'Edited ' + relTime(n.u) + (snip ? ' · ' + snip : ''));
+        open.appendChild(t); open.appendChild(sub);
+        open.addEventListener('click', function () { openNote(n.id); body.focus(); });
+        var del = h('button', { type: 'button', 'class': 'btn', style: 'margin:0;padding:6px 11px;background:#26314e;color:#f3c1c1;box-shadow:none', 'aria-label': 'Delete note' }, 'Delete');
+        del.addEventListener('click', function () { deleteNote(n.id); });
+        row.appendChild(open); row.appendChild(del);
         list.appendChild(row);
       });
     }
-    box.appendChild(field('Title', title)); box.appendChild(field('Note', body));
-    box.appendChild(btn('Save note', function(){ var a = load(); a.unshift({ t: title.value, b: body.value }); saveAll(a); render(); out.textContent = 'Note saved in this browser.'; }));
-    box.appendChild(btn('Download as .txt', function(){ var a2 = h('a', { href: URL.createObjectURL(new Blob([(title.value ? title.value + '\n\n' : '') + body.value], { type: 'text/plain' })), download: (title.value || 'note') + '.txt' }); a2.click(); }));
-    box.appendChild(list); render();
-    out.textContent = 'Notes are saved only in this browser, on this device.';
+    function openNote(id) {
+      currentId = id;
+      var n = current();
+      title.value = n ? n.t : '';
+      body.value = n ? n.b : '';
+      setSaved(n ? 'Saved' : '', false);
+      updateMeta(); renderList();
+    }
+    function newNote() {
+      var n = { id: uid(), t: '', b: '', u: Date.now() };
+      notes.unshift(n);
+      persist();
+      openNote(n.id);
+      title.focus();
+    }
+    function ensureNote() {
+      var n = current();
+      if (n) return n;
+      n = { id: uid(), t: '', b: '', u: Date.now() };
+      notes.unshift(n);
+      currentId = n.id;
+      return n;
+    }
+    function scheduleSave() {
+      setSaved('Saving…', false);
+      if (saveTimer) clearTimeout(saveTimer);
+      saveTimer = setTimeout(function () {
+        if (persist()) setSaved('Saved ✓', false); else setSaved('Could not save — browser storage is full', true);
+        renderList(); updateMeta();
+      }, 350);
+    }
+    function onEdit() {
+      var n = ensureNote();
+      n.t = title.value; n.b = body.value; n.u = Date.now();
+      notes.sort(function (x, y) { return y.u - x.u; });
+      updateMeta();
+      scheduleSave();
+    }
+    function deleteNote(id) {
+      var n = null, i;
+      for (i = 0; i < notes.length; i++) if (notes[i].id === id) n = notes[i];
+      if (!n) return;
+      if (!window.confirm('Delete this note' + (n.t ? ' (“' + n.t + '”)' : '') + '? This cannot be undone.')) return;
+      notes = notes.filter(function (x) { return x.id !== id; });
+      persist();
+      if (currentId === id) { if (notes.length) openNote(notes[0].id); else { currentId = null; title.value = ''; body.value = ''; setSaved('', false); updateMeta(); renderList(); } }
+      else renderList();
+    }
+    function clearNote() {
+      if (!body.value && !title.value) return;
+      if (!window.confirm('Clear this note? The note stays in your list, emptied.')) return;
+      var n = ensureNote();
+      title.value = ''; body.value = ''; n.t = ''; n.b = ''; n.u = Date.now();
+      persist(); setSaved('Saved ✓', false); updateMeta(); renderList();
+      body.focus();
+    }
+    function copyNote() {
+      var text = (title.value ? title.value + '\n\n' : '') + body.value;
+      function done() { setSaved('Copied ✓', false); }
+      if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text).then(done, function () { fallback(); }); }
+      else fallback();
+      function fallback() { body.select(); try { document.execCommand('copy'); } catch (e) {} done(); }
+    }
+    function download() {
+      var name = (title.value || 'note').replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'note';
+      var text = (title.value ? title.value + '\n\n' : '') + body.value;
+      var a = h('a', { href: URL.createObjectURL(new Blob([text], { type: 'text/plain' })), download: name + '.txt' });
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+    }
+    title.addEventListener('input', onEdit);
+    body.addEventListener('input', onEdit);
+    if (notes.length) openNote(notes[0].id); else { updateMeta(); renderList(); }
   }
   function tSnippets(box) {
     var out = res(box);
