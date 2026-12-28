@@ -4738,47 +4738,58 @@ function textDiff(a, b, opts) {
         { id: 'santa', name: 'Cute Santa' },
         { id: 'village', name: 'Snow Village' },
         { id: 'minimal', name: 'Minimal White & Gold' },
-        { id: 'wreath', name: 'Wreath & Candles' }
+        { id: 'wreath', name: 'Wreath & Candles' },
+        { id: 'xmas-cabin', name: 'Cosy Cabin' }
       ] },
       { id: 'birthday', name: 'Birthday', greet: 'Happy Birthday', wishPh: 'Wishing you a wonderful day and a great year ahead', tpls: [
         { id: 'bday-balloons', name: 'Balloons & Confetti' },
         { id: 'bday-cake', name: 'Birthday Cake' },
         { id: 'bday-bunting', name: 'Party Bunting' },
-        { id: 'bday-gold', name: 'Gold Celebration' }
+        { id: 'bday-gold', name: 'Gold Celebration' },
+        { id: 'bday-neon', name: 'Neon Party' }
       ] },
       { id: 'newyear', name: 'New Year', greet: 'Happy New Year', wishPh: 'Wishing you health, happiness and success in the year ahead', tpls: [
         { id: 'ny-fireworks', name: 'Fireworks Night' },
         { id: 'ny-gold', name: 'Golden Sparkle' },
         { id: 'ny-midnight', name: 'Midnight Sky' },
-        { id: 'ny-bubbles', name: 'Champagne Bubbles' }
+        { id: 'ny-bubbles', name: 'Champagne Bubbles' },
+        { id: 'ny-city', name: 'City Lights' },
+        { id: 'ny-clock', name: 'Midnight Countdown' },
+        { id: 'ny-aurora', name: 'Northern Lights' },
+        { id: 'ny-lanterns', name: 'Sky Lanterns' },
+        { id: 'ny-rose', name: 'Rose Gold Party' }
       ] },
       { id: 'eid', name: 'Eid', greet: 'Eid Mubarak', wishPh: 'Wishing you and your family peace, health and blessings', tpls: [
         { id: 'eid-night', name: 'Crescent & Lanterns' },
-        { id: 'eid-geo', name: 'Geometric Gold' }
+        { id: 'eid-geo', name: 'Geometric Gold' },
+        { id: 'eid-arch', name: 'Golden Arch' }
       ] },
       { id: 'diwali', name: 'Diwali', greet: 'Happy Diwali', wishPh: 'Wishing you light, health and prosperity', tpls: [
         { id: 'diwali-diyas', name: 'Diya Lights' },
-        { id: 'diwali-rangoli', name: 'Rangoli Gold' }
+        { id: 'diwali-rangoli', name: 'Rangoli Gold' },
+        { id: 'diwali-marigold', name: 'Marigold Lights' }
       ] },
       { id: 'generic', name: 'Celebration', greet: 'Congratulations', wishPh: 'Wishing you every happiness', tpls: [
         { id: 'gen-floral', name: 'Floral Frame' },
-        { id: 'gen-party', name: 'Confetti Party' }
+        { id: 'gen-party', name: 'Confetti Party' },
+        { id: 'gen-garden', name: 'Garden Lights' }
       ] }
     ];
-    var state = { fam: 'christmas', tpl: 'classic', size: 'post', greet: 'Merry Christmas', wish: '', from: '', photoImg: null };
+    var state = { fam: 'christmas', tpl: 'classic', size: 'post', greet: 'Merry Christmas', wish: '', from: '', photoImg: null, bg: null, accent: null };
     /* Photographic AI backgrounds: bg.js (same folder) carries one photo background per
        design and is loaded on demand; until it arrives — or if it fails — the drawn
        scene below renders exactly as before. */
-    var BGIDS = ['classic', 'snowy', 'goldblack', 'cream', 'santa', 'village', 'minimal', 'wreath', 'bday-balloons', 'bday-cake', 'bday-bunting', 'bday-gold', 'ny-fireworks', 'ny-gold', 'ny-midnight', 'ny-bubbles', 'eid-night', 'eid-geo', 'diwali-diyas', 'diwali-rangoli', 'gen-floral', 'gen-party'];
+    var BGIDS = ['classic', 'snowy', 'goldblack', 'cream', 'santa', 'village', 'minimal', 'wreath', 'xmas-cabin', 'bday-balloons', 'bday-cake', 'bday-bunting', 'bday-gold', 'bday-neon', 'ny-fireworks', 'ny-gold', 'ny-midnight', 'ny-bubbles', 'ny-city', 'ny-clock', 'ny-aurora', 'ny-lanterns', 'ny-rose', 'eid-night', 'eid-geo', 'eid-arch', 'diwali-diyas', 'diwali-rangoli', 'diwali-marigold', 'gen-floral', 'gen-party', 'gen-garden'];
     var bgImgs = {};
     function startBgLoad() {
       var D = window.POSTER_BG_DATA; if (!D) return;
       BGIDS.forEach(function (id) {
         if (!D[id] || bgImgs[id]) return;
         var im = new Image();
-        im.onload = function () { bgImgs[id] = im; if (state.tpl === id) render(); };
+        im.onload = function () { bgImgs[id] = im; if (state.tpl === id || state.bg === id) render(); };
         im.src = D[id];
       });
+      if (typeof buildBgRow === 'function') buildBgRow();
     }
     function loadBgData() {
       if (window.POSTER_BG_DATA) { startBgLoad(); return; }
@@ -4800,6 +4811,7 @@ function textDiff(a, b, opts) {
     function mixc(c1, c2, t) { var a = hx(c1), b = hx(c2); return 'rgb(' + Math.round(a[0] + (b[0] - a[0]) * t) + ',' + Math.round(a[1] + (b[1] - a[1]) * t) + ',' + Math.round(a[2] + (b[2] - a[2]) * t) + ')'; }
     function lighten(c, t) { return mixc(c, '#ffffff', t); }
     function darken(c, t) { return mixc(c, '#000000', t); }
+    function lum(c) { var a = hx(c); return (0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2]) / 255; }
     function glowC(cx, x, y, r, rgb, alpha) {
       if (r <= 0) return;
       cx.save();
@@ -4843,7 +4855,7 @@ function textDiff(a, b, opts) {
       cx.restore();
     }
     function finish(cx, W, H, tpl, wall) {
-      var LIGHT = { cream: 1, 'bday-cake': 1, 'ny-bubbles': 1, minimal: 1, 'gen-floral': 1 };
+      var LIGHT = { cream: 1, 'bday-cake': 1, 'ny-bubbles': 1, minimal: 1, 'gen-floral': 1, 'ny-rose': 1 };
       var v = LIGHT[tpl] ? 0.10 : 0.20;
       if (tpl === 'minimal') v = 0.05;
       if (tpl === 'eid-geo' || tpl === 'goldblack' || tpl === 'ny-gold' || tpl === 'bday-gold') v = 0.13;
@@ -5113,10 +5125,19 @@ function textDiff(a, b, opts) {
       cx.save(); cx.textAlign = 'center'; cx.textBaseline = 'middle';
       if (o.shadow) { cx.shadowColor = 'rgba(0,0,0,.35)'; cx.shadowBlur = 10; cx.shadowOffsetY = 3; }
       var g = state.greet.trim() || famGreet();
+      /* user accent colour (v2): re-tints greeting + words — darkened on light designs, bright on dark ones */
+      if (state.accent) {
+        o = Object.assign({}, o, {
+          greetColor: lum(o.greetColor) < 0.45 ? darken(state.accent, 0.15) : state.accent,
+          textColor: lum(o.textColor) < 0.5 ? darken(state.accent, 0.38) : mixc(state.accent, '#ffffff', 0.72),
+          accentGold: o.gold ? state.accent : null
+        });
+      }
       var fs = fitFont(cx, g, W * (o.gold ? 0.84 : 0.88), o.greetSize, o.greetWeight, o.greetFont);
       if (o.gold) {
         var gg = cx.createLinearGradient(0, yG - fs * 0.58, 0, yG + fs * 0.58);
-        gg.addColorStop(0, '#fff6cf'); gg.addColorStop(0.35, '#f7d774'); gg.addColorStop(0.58, '#c39a2e'); gg.addColorStop(0.78, '#f7e7bb'); gg.addColorStop(1, '#9c741f');
+        if (o.accentGold) { var agc = o.accentGold; gg.addColorStop(0, lighten(agc, 0.62)); gg.addColorStop(0.35, lighten(agc, 0.22)); gg.addColorStop(0.58, agc); gg.addColorStop(0.78, lighten(agc, 0.42)); gg.addColorStop(1, darken(agc, 0.32)); }
+        else gg.addColorStop(0, '#fff6cf'), gg.addColorStop(0.35, '#f7d774'), gg.addColorStop(0.58, '#c39a2e'), gg.addColorStop(0.78, '#f7e7bb'), gg.addColorStop(1, '#9c741f');
         cx.fillStyle = gg;
         cx.shadowColor = 'rgba(60,38,0,.45)'; cx.shadowBlur = Math.max(6, fs * 0.10); cx.shadowOffsetY = 3;
         try { cx.letterSpacing = Math.max(1, Math.round(fs * 0.03)) + 'px'; } catch (e) {}
@@ -5143,6 +5164,16 @@ function textDiff(a, b, opts) {
       }
       cx.restore();
     }
+
+    /* drawn fallback palettes for the v2 designs (used until their photo background loads):
+       [top colour, bottom colour, sparkle/accent colour] */
+    var NEWDRAW = {
+      'ny-city': ['#0b1030', '#27407c', '#ffd166'], 'ny-clock': ['#0a1830', '#1d3a5f', '#f7d774'],
+      'ny-aurora': ['#04101f', '#0b3b39', '#7dffb0'], 'ny-lanterns': ['#12082e', '#2a1656', '#ffb35c'],
+      'ny-rose': ['#f7e3da', '#eec9bd', '#b06a4f'], 'xmas-cabin': ['#0d2138', '#274b73', '#ffd9a0'],
+      'bday-neon': ['#160a2e', '#3b0764', '#ff5da2'], 'eid-arch': ['#0b2e35', '#14532d', '#f7d774'],
+      'diwali-marigold': ['#2a0e04', '#5f1d0e', '#ffb703'], 'gen-garden': ['#0a241c', '#14532d', '#ffe9a8']
+    };
 
     function render() {
       var dim = SIZES[state.size], W = dim[0], H = dim[1];
@@ -5196,24 +5227,39 @@ function textDiff(a, b, opts) {
           'diwali-diyas': { greetColor: '#ffd76a', gold: true, textColor: '#ffe9c9' },
           'diwali-rangoli': { greetColor: '#ffd76a', gold: true, textColor: '#f3e2ff' },
           'gen-floral': { greetColor: '#7b2d5b', textColor: '#6d5c4d', shadow: false },
-          'gen-party': { greetSize: W * 0.11, greetWeight: '800', greetFont: SANS, textColor: '#f3e8ff' }
+          'gen-party': { greetSize: W * 0.11, greetWeight: '800', greetFont: SANS, textColor: '#f3e8ff' },
+          'xmas-cabin': { greetColor: '#f7e7bb', gold: true, textColor: '#f3ead2' },
+          'bday-neon': { greetSize: W * 0.115, greetWeight: '800', greetFont: SANS, greetColor: '#ffffff', textColor: '#ffd7f2' },
+          'ny-city': { textColor: '#c7d6f5' },
+          'ny-clock': { greetColor: '#f7d774', gold: true, textColor: '#fdf6e0' },
+          'ny-aurora': { greetColor: '#dcffe9', textColor: '#c9f5dd' },
+          'ny-lanterns': { greetColor: '#ffcf87', textColor: '#ffe9c9' },
+          'ny-rose': { greetColor: '#9c3d54', textColor: '#7c4a3a', shadow: false },
+          'eid-arch': { greetColor: '#f7e7bb', gold: true, textColor: '#eaf5ee' },
+          'diwali-marigold': { greetColor: '#ffd76a', gold: true, textColor: '#ffe9c9' },
+          'gen-garden': { greetColor: '#ffe9a8', gold: true, textColor: '#e6f2ec' }
         };
         var o = M[id] || {}, k;
         for (k in o) B[k] = o[k];
         return B;
       }
-      var bgIm = bgImgs[tpl] || null;
+      /* background is chosen separately from the design (v2): state.bg wins when set and loaded */
+      var effBg = (state.bg && bgImgs[state.bg]) ? state.bg : tpl;
+      var bgIm = bgImgs[effBg] || null;
       if (bgIm) {
         /* photographic background: cover-fit, then a soft scrim so the words stay readable */
         var biw = bgIm.naturalWidth || bgIm.width, bih = bgIm.naturalHeight || bgIm.height;
         var bsc = Math.max(W / biw, H / bih), bdw = biw * bsc, bdh = bih * bsc;
         cx.drawImage(bgIm, (W - bdw) / 2, (H - bdh) / 2, bdw, bdh);
-        var BGLIGHT = { cream: 1, 'bday-cake': 1, 'ny-bubbles': 1, minimal: 1, 'gen-floral': 1 };
+        /* scrim follows the DESIGN's text (light text gets a dark band, dark text a light one),
+           so words stay readable on any swapped-in background */
+        var to2 = textOpts(tpl);
         var sg = cx.createLinearGradient(0, H * 0.50, 0, H);
-        if (BGLIGHT[tpl]) { sg.addColorStop(0, 'rgba(255,252,244,0)'); sg.addColorStop(0.55, 'rgba(255,252,244,.34)'); sg.addColorStop(1, 'rgba(255,252,244,.68)'); }
+        if (!to2.shadow) { sg.addColorStop(0, 'rgba(255,252,244,0)'); sg.addColorStop(0.55, 'rgba(255,252,244,.34)'); sg.addColorStop(1, 'rgba(255,252,244,.68)'); }
         else { sg.addColorStop(0, 'rgba(0,0,0,0)'); sg.addColorStop(0.55, 'rgba(0,0,0,.32)'); sg.addColorStop(1, 'rgba(0,0,0,.60)'); }
         cx.fillStyle = sg; cx.fillRect(0, H * 0.50, W, H * 0.50);
-        drawTexts(cx, W, yG, yW, yF, textOpts(tpl));
+        if (state.accent) { var argb = hx(state.accent); var atg = cx.createLinearGradient(0, H * 0.42, 0, H); atg.addColorStop(0, 'rgba(' + argb[0] + ',' + argb[1] + ',' + argb[2] + ',0)'); atg.addColorStop(1, 'rgba(' + argb[0] + ',' + argb[1] + ',' + argb[2] + ',.16)'); cx.fillStyle = atg; cx.fillRect(0, H * 0.42, W, H * 0.58); }
+        drawTexts(cx, W, yG, yW, yF, to2);
       }
       else if (tpl === 'classic') {
         var g = cx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#8f1220'); g.addColorStop(0.5, '#b01a28'); g.addColorStop(1, '#7a0d18');
@@ -5555,6 +5601,14 @@ function textDiff(a, b, opts) {
         for (i = 0; i < 12; i++) { x = R() * W; y = H * 0.2 + R() * H * 0.4; sparkle(cx, x, y, 4 + R() * 6, '#c9a227', 0.3 + R() * 0.3); }
         drawTexts(cx, W, yG, yW, yF, { greetSize: W * 0.105, greetWeight: '700', greetFont: SERIF, greetColor: '#7b2d5b', textColor: '#6d5c4d', wishSize: W * 0.042, fromSize: W * 0.040, textFont: SANS, shadow: false });
       }
+      else if (NEWDRAW[tpl]) { /* v2 designs: rich gradient scene until the photo background arrives */
+        var nd = NEWDRAW[tpl];
+        var ngd = cx.createLinearGradient(0, 0, 0, H); ngd.addColorStop(0, nd[0]); ngd.addColorStop(1, nd[1]);
+        cx.fillStyle = ngd; cx.fillRect(0, 0, W, H);
+        var ngc = hx(nd[2]); glowC(cx, W / 2, artY, W * 0.55, ngc[0] + ',' + ngc[1] + ',' + ngc[2], 0.22);
+        for (i = 0; i < 34; i++) { x = R() * W; y = (wall ? H * 0.27 : 0) + R() * H * (wall ? 0.66 : 0.92); sparkle(cx, x, y, 4 + R() * 8, nd[2], 0.25 + R() * 0.45); }
+        drawTexts(cx, W, yG, yW, yF, textOpts(tpl));
+      }
       else { /* gen-party and any fallback */
         var gg2 = cx.createLinearGradient(0, 0, 0, H); gg2.addColorStop(0, '#3b0764'); gg2.addColorStop(1, '#7e22ce');
         cx.fillStyle = gg2; cx.fillRect(0, 0, W, H);
@@ -5565,7 +5619,7 @@ function textDiff(a, b, opts) {
         for (i = 0; i < 18; i++) { x = R() * W; y = (wall ? H * 0.28 : H * 0.03) + R() * H * 0.5; sparkle(cx, x, y, 4 + R() * 7, '#ffe9a8', 0.3 + R() * 0.4); }
         drawTexts(cx, W, yG, yW, yF, { greetSize: W * 0.11, greetWeight: '800', greetFont: SANS, greetColor: '#ffffff', textColor: '#f3e8ff', wishSize: W * 0.042, fromSize: W * 0.040, textFont: SANS, shadow: true });
       }
-      finish(cx, W, H, tpl, wall);
+      finish(cx, W, H, bgIm ? effBg : tpl, wall);
       if (state.photoImg) drawPhoto(cx, W, H);
       var vctx = cv.getContext('2d');
       vctx.imageSmoothingEnabled = true; vctx.imageSmoothingQuality = 'high';
@@ -5579,16 +5633,32 @@ function textDiff(a, b, opts) {
       else if (wall) { r = W * 0.125; cy = H * 0.685; }
       else { r = W * 0.125; cy = H * 0.585; }
       var px = W / 2;
+      var FCOL = { 'cream': '#b01218', 'bday-cake': '#d6336c', 'gen-floral': '#7b2d5b', 'ny-rose': '#9c3d54', 'minimal': '#8a6d1f', 'ny-bubbles': '#8a6d1f' };
+      var fcol = state.accent || FCOL[state.tpl] || '#e9c883';
+      var frgb = hx(fcol);
       cx.save();
       cx.beginPath(); cx.arc(px, cy + r * 0.05, r + 5, 0, 7); cx.fillStyle = 'rgba(0,0,0,.28)'; cx.fill();
+      glowC(cx, px, cy, r * 1.65, frgb[0] + ',' + frgb[1] + ',' + frgb[2], 0.28);
       cx.beginPath(); cx.arc(px, cy, r, 0, 7); cx.clip();
       var iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
       var s = Math.max((2 * r) / iw, (2 * r) / ih), dw = iw * s, dh = ih * s;
       cx.drawImage(img, px - dw / 2, cy - dh / 2, dw, dh);
       cx.restore();
       cx.save();
-      cx.beginPath(); cx.arc(px, cy, r + 3, 0, 7); cx.strokeStyle = '#e9c883'; cx.lineWidth = Math.max(4, W * 0.007); cx.stroke();
-      cx.beginPath(); cx.arc(px, cy, r + 4 + Math.max(5, W * 0.009), 0, 7); cx.strokeStyle = 'rgba(233,200,131,.45)'; cx.lineWidth = 2; cx.stroke();
+      /* designed frame: metallic gradient band in the design's colour (or the user's accent),
+         a bright hairline inside the photo edge, a fine outer ring, and sparkle accents */
+      var lw2 = Math.max(5, W * 0.009);
+      var frg = cx.createLinearGradient(px - r, cy - r, px + r, cy + r);
+      frg.addColorStop(0, lighten(fcol, 0.5)); frg.addColorStop(0.38, fcol); frg.addColorStop(0.62, darken(fcol, 0.22)); frg.addColorStop(0.82, lighten(fcol, 0.35)); frg.addColorStop(1, darken(fcol, 0.1));
+      cx.beginPath(); cx.arc(px, cy, r + lw2 / 2 + 1, 0, 7); cx.strokeStyle = frg; cx.lineWidth = lw2; cx.stroke();
+      cx.beginPath(); cx.arc(px, cy, r - 2, 0, 7); cx.strokeStyle = 'rgba(255,255,255,.55)'; cx.lineWidth = 1.6; cx.stroke();
+      cx.beginPath(); cx.arc(px, cy, r + lw2 + 5, 0, 7); cx.strokeStyle = mixc(fcol, '#ffffff', 0.3); cx.globalAlpha = 0.55; cx.lineWidth = 1.6; cx.stroke();
+      cx.globalAlpha = 1;
+      var sdx = (r + lw2 + 12) * 0.7071;
+      sparkle(cx, px - sdx, cy - sdx, W * 0.013, lighten(fcol, 0.45), 0.95);
+      sparkle(cx, px + sdx, cy - sdx, W * 0.013, lighten(fcol, 0.45), 0.95);
+      sparkle(cx, px - sdx, cy + sdx, W * 0.010, lighten(fcol, 0.45), 0.8);
+      sparkle(cx, px + sdx, cy + sdx, W * 0.010, lighten(fcol, 0.45), 0.8);
       cx.restore();
     }
     function roundRect(cx, x, y, w, h2, r) {
@@ -5605,23 +5675,32 @@ function textDiff(a, b, opts) {
        generated from the words. */
     var POSTER_STYLE = [
       { w: ['fireworks', 'firework'], fam: 'newyear', tpl: 'ny-fireworks' },
+      { w: ['city', 'skyline'], fam: 'newyear', tpl: 'ny-city' },
+      { w: ['aurora'], fam: 'newyear', tpl: 'ny-aurora' },
       { w: ['rangoli'], fam: 'diwali', tpl: 'diwali-rangoli' },
       { w: ['diya', 'diyas', 'lamp', 'lamps', 'deepam'], fam: 'diwali', tpl: 'diwali-diyas' },
       { w: ['lantern', 'lanterns', 'crescent'], fam: 'eid', tpl: 'eid-night' },
       { w: ['geometric', 'pattern', 'arabesque'], fam: 'eid', tpl: 'eid-geo' },
+      { w: ['arch', 'mosque', 'dome'], fam: 'eid', tpl: 'eid-arch' },
+      { w: ['marigold', 'temple'], fam: 'diwali', tpl: 'diwali-marigold' },
       { w: ['santa'], fam: 'christmas', tpl: 'santa' },
       { w: ['snow', 'snowy', 'winter'], fam: 'christmas', tpl: 'snowy' },
       { w: ['village'], fam: 'christmas', tpl: 'village' },
+      { w: ['cabin', 'cosy', 'cozy', 'cottage'], fam: 'christmas', tpl: 'xmas-cabin' },
       { w: ['wreath', 'candle', 'candles'], fam: 'christmas', tpl: 'wreath' },
       { w: ['minimal', 'simple', 'clean'], fam: 'christmas', tpl: 'minimal' },
       { w: ['cream', 'ivory'], fam: 'christmas', tpl: 'cream' },
       { w: ['balloon', 'balloons'], fam: 'birthday', tpl: 'bday-balloons' },
       { w: ['cake'], fam: 'birthday', tpl: 'bday-cake' },
+      { w: ['neon', 'disco'], fam: 'birthday', tpl: 'bday-neon' },
       { w: ['bunting'], fam: 'birthday', tpl: 'bday-bunting' },
       { w: ['floral', 'flower', 'flowers', 'rose', 'roses'], fam: 'generic', tpl: 'gen-floral' },
       { w: ['confetti'], fam: 'generic', tpl: 'gen-party' },
+      { w: ['garden'], fam: 'generic', tpl: 'gen-garden' },
+      { w: ['clock', 'countdown'], fam: 'newyear', tpl: 'ny-clock' },
       { w: ['midnight'], fam: 'newyear', tpl: 'ny-midnight' },
       { w: ['bubble', 'bubbles', 'champagne'], fam: 'newyear', tpl: 'ny-bubbles' },
+      { w: ['rose'], by: { christmas: 'cream', newyear: 'ny-rose', birthday: 'bday-cake', eid: 'eid-night', diwali: 'diwali-rangoli', generic: 'gen-floral' } },
       { w: ['gold', 'golden', 'luxury', 'royal', 'grand', 'premium', 'elegant'], by: { christmas: 'goldblack', newyear: 'ny-gold', birthday: 'bday-gold', eid: 'eid-geo', diwali: 'diwali-diyas', generic: 'gen-party' } },
       { w: ['red'], by: { christmas: 'classic', newyear: 'ny-fireworks', birthday: 'bday-balloons', eid: 'eid-night', diwali: 'diwali-diyas', generic: 'gen-party' } },
       { w: ['blue'], by: { christmas: 'snowy', newyear: 'ny-midnight', birthday: 'bday-balloons', eid: 'eid-night', diwali: 'diwali-rangoli', generic: 'gen-party' } },
@@ -5758,6 +5837,66 @@ function textDiff(a, b, opts) {
         b.style.border = on ? '' : '1px solid #3a4358';
       });
     }
+    /* ---------- Background picker (v2): any photo background with any design ---------- */
+    var BGNAMES = {};
+    FAMS.forEach(function (fm) { fm.tpls.forEach(function (tp) { BGNAMES[tp.id] = tp.name; }); });
+    var bgRow = h('div', { style: 'display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 2px' });
+    var bgTiles = {};
+    function bgTile(id, label) {
+      var b = h('button', { type: 'button', 'class': 'btn', title: label, style: 'flex:1 1 29%;padding:5px;background:#1a2030;border:1px solid #3a4358;border-radius:10px;cursor:pointer' });
+      if (id) {
+        b.appendChild(h('img', { src: (window.POSTER_BG_DATA || {})[id] || '', alt: label, loading: 'lazy', style: 'width:100%;height:58px;object-fit:cover;border-radius:7px;display:block' }));
+      } else {
+        b.appendChild(h('div', { style: 'height:58px;border-radius:7px;background:linear-gradient(135deg,#8f1220,#27407c 55%,#14532d)' }));
+      }
+      b.appendChild(h('span', { style: 'display:block;margin-top:4px;font-size:12px;color:#e8e4da;line-height:1.25' }, label));
+      b.addEventListener('click', function () {
+        state.bg = id;
+        markBg(); render();
+        out.textContent = id ? 'Background set to "' + label + '" — your design, words and colours stay the same. Pick any other background to swap it, or "Design\u2019s own" to go back.' : 'Back to the design\u2019s own background.';
+      });
+      return b;
+    }
+    function buildBgRow() {
+      bgRow.innerHTML = ''; bgTiles = {};
+      var own = bgTile(null, 'Design\u2019s own'); bgTiles.__own = own; bgRow.appendChild(own);
+      var D = window.POSTER_BG_DATA || {};
+      BGIDS.forEach(function (id) { if (!D[id]) return; var t = bgTile(id, BGNAMES[id] || id); bgTiles[id] = t; bgRow.appendChild(t); });
+      markBg();
+    }
+    function markBg() {
+      Object.keys(bgTiles).forEach(function (k) {
+        var b = bgTiles[k], on = (k === '__own') ? !state.bg : state.bg === k;
+        b.style.border = on ? '2px solid #f7d774' : '1px solid #3a4358';
+        b.style.background = on ? '#2a2410' : '#1a2030';
+      });
+    }
+    /* ---------- Accent colours (v2) ---------- */
+    var ACCENTS = [
+      [null, 'Design colours', 'conic-gradient(from 40deg,#e63946,#f7d774,#1e9e6a,#2f6fed,#7c4dff,#e63946)'],
+      ['#f2c14e', 'Gold', '#f2c14e'], ['#e63946', 'Red', '#e63946'], ['#ff7a1a', 'Orange', '#ff7a1a'],
+      ['#ff5d8f', 'Pink', '#ff5d8f'], ['#d6336c', 'Magenta', '#d6336c'], ['#7c4dff', 'Violet', '#7c4dff'],
+      ['#2f6fed', 'Royal blue', '#2f6fed'], ['#0ea5a4', 'Teal', '#0ea5a4'], ['#1e9e6a', 'Emerald', '#1e9e6a'],
+      ['#f5f0e6', 'Pearl', '#f5f0e6']
+    ];
+    var acRow = h('div', { style: 'display:flex;flex-wrap:wrap;gap:9px;margin:6px 0 2px;align-items:center' });
+    var acBtns = [];
+    ACCENTS.forEach(function (pr) {
+      var b = h('button', { type: 'button', title: pr[1], 'aria-label': pr[1], style: 'width:36px;height:36px;border-radius:50%;border:2px solid #3a4358;background:' + pr[2] + ';cursor:pointer;padding:0' });
+      b.addEventListener('click', function () {
+        state.accent = pr[0]; markAccent(); render();
+        out.textContent = pr[0] ? 'Poster colours set to ' + pr[1] + ' — the greeting, your words and the photo frame now use it. Tap "Design colours" to go back.' : 'Back to the design\u2019s own colours.';
+      });
+      acBtns.push({ b: b, v: pr[0] });
+      acRow.appendChild(b);
+    });
+    function markAccent() {
+      acBtns.forEach(function (e) {
+        var on = state.accent === e.v;
+        e.b.style.border = on ? '3px solid #f7d774' : '2px solid #3a4358';
+        e.b.style.transform = on ? 'scale(1.12)' : '';
+      });
+    }
     var gIn = txt({ value: 'Merry Christmas', maxlength: '60', placeholder: 'Greeting line' });
     var wIn = txt({ maxlength: '110', placeholder: 'Your wishes line (optional)' });
     var fIn = txt({ maxlength: '48', placeholder: 'Your name (optional)' });
@@ -5782,7 +5921,7 @@ function textDiff(a, b, opts) {
     });
     var pRow = h('div', { 'class': 'row', style: 'flex-wrap:wrap;gap:8px' });
     pRow.appendChild(pBtn); pRow.appendChild(pRm); pRow.appendChild(pIn);
-    box.appendChild(h('p', { style: 'margin:2px 0 8px;color:#9aa7ba;font-size:14.5px' }, 'Tell us what your poster is for, pick a design, add your photo if you like, type your words, and download a finished poster. Everything happens in your browser — your photo stays on your device and nothing is uploaded.'));
+    box.appendChild(h('p', { style: 'margin:2px 0 8px;color:#9aa7ba;font-size:14.5px' }, 'Tell us what your poster is for, pick a design, mix in any background and colours you like, add your photo if you like, type your words, and download a finished poster. Everything happens in your browser — your photo stays on your device and nothing is uploaded.'));
     box.appendChild(h('h3', { style: 'margin:10px 0 6px' }, 'What is your poster for?'));
     var pr1 = h('div', { 'class': 'row' }); pr1.appendChild(field('Your occasion', promptIn)); box.appendChild(pr1);
     var pr2 = h('div', { 'class': 'row' }); pr2.appendChild(promptBtn); box.appendChild(pr2);
@@ -5790,12 +5929,18 @@ function textDiff(a, b, opts) {
     box.appendChild(famRow);
     box.appendChild(h('h3', { style: 'margin:14px 0 6px' }, '2 · Choose a design'));
     box.appendChild(tplRow);
-    box.appendChild(h('h3', { style: 'margin:14px 0 6px' }, '3 · Choose a size'));
+    box.appendChild(h('h3', { style: 'margin:14px 0 6px' }, '3 · Choose a background'));
+    box.appendChild(h('p', { style: 'margin:2px 0 4px;color:#9aa7ba;font-size:14.5px' }, 'Mix and match: keep your design, but use any background you like.'));
+    box.appendChild(bgRow);
+    box.appendChild(h('h3', { style: 'margin:14px 0 6px' }, '4 · Poster colours'));
+    box.appendChild(h('p', { style: 'margin:2px 0 4px;color:#9aa7ba;font-size:14.5px' }, 'Tap a colour to re-tint your greeting, words and photo frame. The first circle keeps the design\u2019s own colours.'));
+    box.appendChild(acRow);
+    box.appendChild(h('h3', { style: 'margin:14px 0 6px' }, '5 · Choose a size'));
     box.appendChild(sizeRow);
-    box.appendChild(h('h3', { style: 'margin:14px 0 6px' }, '4 · Add your photo (optional)'));
+    box.appendChild(h('h3', { style: 'margin:14px 0 6px' }, '6 · Add your photo (optional)'));
     box.appendChild(pRow);
     box.appendChild(h('p', { style: 'margin:2px 0 4px;color:#9aa7ba;font-size:14.5px' }, 'Your photo stays on your device — it is placed on the poster in your browser and never uploaded.'));
-    box.appendChild(h('h3', { style: 'margin:14px 0 6px' }, '5 · Your words'));
+    box.appendChild(h('h3', { style: 'margin:14px 0 6px' }, '7 · Your words'));
     var r1 = h('div', { 'class': 'row' }); r1.appendChild(field('Greeting', gIn)); box.appendChild(r1);
     var r2 = h('div', { 'class': 'row' }); r2.appendChild(field('Your wishes line (optional)', wIn)); box.appendChild(r2);
     var r3 = h('div', { 'class': 'row' }); r3.appendChild(field('From (optional)', fIn)); box.appendChild(r3);
@@ -5806,7 +5951,7 @@ function textDiff(a, b, opts) {
       download(cv.toDataURL('image/png'), 'poster-' + state.tpl + '-' + dim[0] + 'x' + dim[1] + '.png');
       out.textContent = 'Poster saved: ' + dim[0] + ' × ' + dim[1] + ' px PNG. Share it anywhere — WhatsApp, Instagram or as your phone wallpaper.';
     }));
-    buildTplRow(); markFam(); markTpl(); markSize(); render();
+    buildTplRow(); markFam(); markTpl(); markSize(); buildBgRow(); markAccent(); render();
     loadBgData();
     out.textContent = 'Start with the prompt: tell us the occasion — add style words like gold, fireworks, floral or minimal and the matching design is picked for you. Your poster updates live as you type.';
   }
