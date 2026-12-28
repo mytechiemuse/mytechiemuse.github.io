@@ -15,7 +15,7 @@ gtag('config', 'G-C4V6BJZMQV');
 <nav class="crumb" aria-label="Breadcrumb"><a href="../">Home</a> › <a href="../#c-Office">Office Tools</a> › Email Signature Generator</nav><h1>QoMail — Email Signature Generator</h1><!-- Ad slot: set PUB and SLOT in build.py after AdSense approval -->
 <div class="layout"><main><div class="tool" id="tool" data-t="email-signature-generator"><noscript>Please enable JavaScript to use this tool.</noscript></div>
 <p>QoMail creates a professional email signature in seconds — add your details, photo and social links, preview it live, then copy and paste it into Gmail or Outlook. It is free, needs no sign-up, and everything runs in your browser: your details and photo are never uploaded.</p><!-- Ad slot: set PUB and SLOT in build.py after AdSense approval -->
-<h2>How to use the Email Signature Generator</h2><ol><li>Fill in your name, job title, company and the contact details you want to show.</li><li>Add a photo or logo — from your device or with an image link — plus any social links, then pick a template and an accent colour.</li><li>Check the live preview, click <b>Copy signature</b>, and paste it into your email app. The steps for Gmail and Outlook are just below.</li></ol>
+<h2>How to use the Email Signature Generator</h2><ol><li>Fill in your name, job title, company and the contact details you want to show.</li><li>Add a photo or logo — from your device or with an image link — plus any social links, then pick a template and an accent colour, or let QoMail pick the accent from your logo. You can also add a call-to-action button and a banner strip.</li><li>Check the live preview, click <b>Copy signature</b>, and paste it into your email app. The steps for Gmail and Outlook are just below.</li></ol>
 <h2>How to add it to Gmail or Outlook</h2>
 <h3>Gmail</h3><ol><li>Click <b>Copy signature</b> above.</li><li>In Gmail, open <b>Settings → See all settings → General</b>.</li><li>Under <b>Signature</b>, click <b>Create new</b>, give it a name, click in the signature box and paste.</li><li>Scroll down and click <b>Save Changes</b>.</li></ol>
 <h3>Outlook on the web</h3><ol><li>Click <b>Copy signature</b> above.</li><li>Open <b>Settings → Mail → Compose and reply</b>.</li><li>Paste into the signature box, give it a name, and click <b>Save</b>.</li></ol>
@@ -39,15 +39,54 @@ gtag('config', 'G-C4V6BJZMQV');
 .backlink{display:inline-flex;align-items:center;gap:5px;margin-top:16px;padding:4px 8px 4px 0;color:#ecc987;font-weight:700;font-size:15px;text-decoration:none}
 .backlink .bl-arr{font-size:26px;font-weight:800;line-height:1}
 
-/* QoMail premium skin (2026-12-28): teal-branded card, soft shadow, inbox-style preview */
+/* QoMail studio (2026-12-28): mail-client layout — template sidebar, compose-style form,
+   realistic inbox preview. Full-width so the three zones have room. */
+.layout{grid-template-columns:1fr}
 #tool[data-t="email-signature-generator"]{background:linear-gradient(180deg,#0e2a2e,#0a1a24);border:1px solid rgba(20,184,166,.5);border-radius:16px;box-shadow:0 18px 44px rgba(0,0,0,.5),0 0 0 1px rgba(13,148,136,.14);padding:0 20px 20px;overflow:hidden}
 #tool[data-t="email-signature-generator"]::before{content:"✉  QOMAIL · EMAIL SIGNATURE STUDIO";display:block;margin:0 -20px 16px;padding:13px 20px;background:linear-gradient(90deg,#0f766e,#0d9488 55%,#14b8a6);color:#fff;font-weight:800;letter-spacing:.08em;font-size:.8rem}
 #tool[data-t="email-signature-generator"] input,#tool[data-t="email-signature-generator"] select{border-color:#175263}
 #tool[data-t="email-signature-generator"] input:focus,#tool[data-t="email-signature-generator"] select:focus{border-color:#14b8a6;outline:3px solid rgba(20,184,166,.35);outline-offset:1px}
-.mq-inbox{background:#eef1f4;border:1px solid #c3ced6;border-radius:14px;padding:0;overflow:hidden;box-shadow:0 14px 30px rgba(0,0,0,.35)}
-.mq-inbox-head{display:flex;align-items:center;gap:6px;background:#dde5ea;padding:9px 14px;border-bottom:1px solid #c3ced6}
+.mq-studio{display:grid;grid-template-columns:240px minmax(0,1fr) minmax(0,1.04fr);gap:18px;margin-top:18px;align-items:start}
+.mq-side-h{font-size:.76rem;font-weight:800;letter-spacing:.1em;color:#5eead4;margin:2px 0 10px}
+.mq-tpl{display:block;width:100%;text-align:left;background:rgba(255,255,255,.03);border:1px solid rgba(148,197,255,.16);border-radius:12px;padding:10px;margin:0 0 10px;cursor:pointer;color:inherit;font:inherit}
+.mq-tpl:hover{border-color:rgba(20,184,166,.55)}
+.mq-tpl.on{border-color:#14b8a6;box-shadow:0 0 0 1px #14b8a6,0 10px 22px rgba(0,0,0,.35);background:rgba(20,184,166,.09)}
+.mq-tpl-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.mq-tpl-name{font-weight:700;font-size:.92rem;color:#e6fffa}
+.mq-tpl-tag{font-size:.7rem;color:#8fb8b2;font-weight:600;text-align:right}
+.mq-thumb{display:block;margin-top:8px;background:#fff;border-radius:8px;height:96px;overflow:hidden;position:relative}
+.mq-thumb-in{display:block;position:absolute;top:0;left:0;transform:scale(.4);transform-origin:top left;width:520px;padding:12px;pointer-events:none}
+.mq-panel{background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.015));border:1px solid rgba(20,184,166,.25);border-radius:14px;padding:14px 16px 12px;margin-bottom:16px}
+.mq-panel h3{margin:0 0 8px;font-size:.94rem;color:#99f6e4;letter-spacing:.03em}
+.mq-note{font-size:.82rem;color:#8fb8b2;line-height:1.55;margin:8px 0 4px}
+.mq-check{display:flex;align-items:center;gap:9px;font-weight:700;color:#d9f6f0;cursor:pointer;margin:10px 0 4px}
+.mq-check input{margin:0}
+.mq-shaperow{display:flex;align-items:center;gap:12px;margin-top:10px}
+.mq-shapelab{font-weight:600;font-size:.9rem;color:#dbe3f5}
+.mq-seg{display:inline-flex;background:#08131f;border:1px solid #175263;border-radius:999px;padding:3px;gap:2px}
+.mq-seg button{border:0;background:transparent;color:#a7c8c2;padding:6px 16px;border-radius:999px;cursor:pointer;font:inherit;font-size:.85rem;font-weight:700}
+.mq-seg button.on{background:#0d9488;color:#fff}
+.mq-autorow{margin:4px 0 2px}
+.mq-window{background:#fff;border:1px solid #c3ced6;border-radius:14px;overflow:hidden;box-shadow:0 16px 34px rgba(0,0,0,.4)}
+.mq-win-head{display:flex;align-items:center;gap:6px;background:#dde5ea;padding:9px 14px;border-bottom:1px solid #c3ced6}
 .mq-dot{width:11px;height:11px;border-radius:50%;display:inline-block;flex:none}
-.mq-inbox-title{margin-left:8px;color:#546e7a;font-size:.82rem;font-weight:700;letter-spacing:.03em}
+.mq-win-title{margin-left:8px;color:#546e7a;font-size:.82rem;font-weight:700;letter-spacing:.03em}
+.mq-mail-head{display:flex;gap:12px;align-items:center;padding:16px 18px 0}
+.mq-ava{width:42px;height:42px;border-radius:50%;background:#0d9488;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:.95rem;overflow:hidden;flex:none}
+.mq-ava img{width:100%;height:100%;object-fit:cover;display:block}
+.mq-sender{font-weight:700;color:#17222b;font-size:.98rem;line-height:1.3}
+.mq-smeta{color:#71808c;font-size:.8rem}
+.mq-subject{padding:12px 18px 0;font-size:1.12rem;font-weight:700;color:#17222b}
+.mq-mail-body{padding:8px 18px 2px;color:#3c4a55;font-size:.92rem;line-height:1.6}
+.mq-mail-body p{margin:0 0 8px}
+.mq-sig{padding:12px 18px 20px;overflow:auto}
+.mq-actions{display:flex;flex-wrap:wrap;margin-top:14px}
+.btn.mq-primary{background:linear-gradient(180deg,#2dd4bf,#0f766e);color:#fff}
+.btn.mq-ghost{background:#0e2233;color:#c9f5ee;border:1px solid rgba(20,184,166,.45);box-shadow:none}
+.mq-msg{min-height:1.2em;color:#5eead4;font-size:.9rem;margin:8px 0 0}
+@media(min-width:1081px){.mq-prev-col{position:sticky;top:14px}}
+@media(max-width:1080px){.mq-studio{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.mq-side{grid-column:1/-1}.mq-tpls{display:flex;gap:10px;overflow-x:auto;padding-bottom:6px}.mq-tpl{flex:0 0 220px;margin:0}}
+@media(max-width:700px){.mq-studio{grid-template-columns:minmax(0,1fr)}#tool[data-t="email-signature-generator"]{padding:0 12px 16px}#tool[data-t="email-signature-generator"]::before{margin:0 -12px 14px;padding:12px}}
 </style>
 <div id="pwaBar"><div class="t">📲 Get the <b>Gearqo</b> app — Completely Free, no Play Store needed<span style="display:block;margin-top:3px;font-size:12.5px;line-height:1.45;color:#b9bfc9">100% free. It only adds this website as an app on your phone — nothing else will be installed. No sign-up, remove anytime.</span></div><button class="go" id="pwaGo">Install</button><button class="x" id="pwaX" aria-label="Close">✕</button></div>
 <button id="pwaPill">📲 Get the app</button>

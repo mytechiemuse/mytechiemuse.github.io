@@ -8285,6 +8285,22 @@ function textDiff(a, b, opts) {
     function telHref(p) { return String(p || '').replace(/[\s()\-]/g, ''); }
     function webLabel(w) { return String(w || '').replace(/^https?:\/\//i, '').replace(/\/$/, ''); }
     var photoFile = '';
+    var photoShape = 'round';
+    var curTpl = 'classic';
+    var TPLS = [
+      ['classic', 'Classic', 'Photo left, details right'],
+      ['modern', 'Modern', 'Colour bar on top'],
+      ['compact', 'Compact', 'Text only, no photo'],
+      ['bold', 'Bold', 'Big name on a colour block']
+    ];
+    var FONTS = [
+      ['Arial, Helvetica, sans-serif', 'Arial — clean and safe'],
+      ['Georgia, "Times New Roman", serif', 'Georgia — classic serif'],
+      ['"Trebuchet MS", Arial, sans-serif', 'Trebuchet MS — friendly'],
+      ['Verdana, Geneva, sans-serif', 'Verdana — wide and clear'],
+      ['"Segoe UI", Arial, sans-serif', 'Segoe UI — modern']
+    ];
+    /* ---------- inputs (all blank by default) ---------- */
     var nameI = txt({ autocomplete: 'name' });
     var titleI = txt({});
     var compI = txt({});
@@ -8298,33 +8314,87 @@ function textDiff(a, b, opts) {
     var socKeys = ['linkedin', 'x', 'instagram', 'youtube', 'facebook', 'whatsapp'];
     var socI = {};
     socKeys.forEach(function (k) { socI[k] = txt({}); });
-    var colorI = h('input', { type: 'color', value: '#0b5cad' });
+    var colorI = h('input', { type: 'color', value: '#0d9488' });
     var swRow = h('div');
-    ['#0b5cad', '#0e7c61', '#7c3aed', '#c0392b', '#b8860b', '#222222'].forEach(function (c) {
+    ['#0d9488', '#0b5cad', '#0e7c61', '#7c3aed', '#c0392b', '#b8860b', '#222222'].forEach(function (c) {
       var b = h('button', { type: 'button', 'aria-label': 'Accent colour ' + c });
-      b.style.cssText = 'width:34px;height:34px;border-radius:50%;border:2px solid rgba(255,255,255,.25);margin:6px 8px 0 0;padding:0;cursor:pointer;background:' + c;
+      b.style.cssText = 'width:32px;height:32px;border-radius:50%;border:2px solid rgba(255,255,255,.25);margin:6px 8px 0 0;padding:0;cursor:pointer;background:' + c;
       b.addEventListener('click', function () { colorI.value = c; upd(); });
       swRow.appendChild(b);
     });
-    var tplSel = h('select');
-    [['classic', 'Classic — photo left, details right'], ['modern', 'Modern — colour bar on top'], ['compact', 'Compact — text only, no photo'], ['bold', 'Bold — big name on a colour block']].forEach(function (o) { tplSel.appendChild(h('option', { value: o[0] }, o[1])); });
-    var msg = h('p', { 'aria-live': 'polite' }); msg.style.minHeight = '1.2em';
-    var inbox = h('div', { 'class': 'res mq-inbox' });
-    var ihead = h('div', { 'class': 'mq-inbox-head' });
-    ['#ff5f57', '#febc2e', '#28c840'].forEach(function (c) {
-      var s = h('span', { 'class': 'mq-dot' }); s.style.background = c; ihead.appendChild(s);
+    var fontSel = h('select');
+    FONTS.forEach(function (f) { fontSel.appendChild(h('option', { value: f[0] }, f[1])); });
+    var autoBtn = btn('Auto colour from your logo', autoColor);
+    autoBtn.classList.add('mq-ghost');
+    /* call-to-action + banner */
+    var ctaOn = h('input', { type: 'checkbox' });
+    var ctaText = txt({});
+    var ctaLink = txt({});
+    var ctaColorI = h('input', { type: 'color', value: '#0d9488' });
+    var ctaFields = h('div'); ctaFields.style.display = 'none';
+    ctaFields.appendChild(field('Button text', ctaText));
+    ctaFields.appendChild(field('Button link', ctaLink));
+    ctaFields.appendChild(field('Button colour', ctaColorI));
+    var banOn = h('input', { type: 'checkbox' });
+    var banText = txt({});
+    var banColorI = h('input', { type: 'color', value: '#0d9488' });
+    var banFields = h('div'); banFields.style.display = 'none';
+    banFields.appendChild(field('Banner text', banText));
+    banFields.appendChild(field('Banner colour', banColorI));
+    var msg = h('p', { 'class': 'mq-msg', 'aria-live': 'polite' });
+    /* ---------- template sidebar ---------- */
+    var thumbs = {}, tplItems = {};
+    var tplWrap = h('div', { 'class': 'mq-tpls' });
+    TPLS.forEach(function (t) {
+      var item = h('button', { type: 'button', 'class': 'mq-tpl' });
+      var head = h('span', { 'class': 'mq-tpl-head' });
+      head.appendChild(h('span', { 'class': 'mq-tpl-name' }, t[1]));
+      head.appendChild(h('span', { 'class': 'mq-tpl-tag' }, t[2]));
+      var tv = h('span', { 'class': 'mq-thumb' });
+      var tin = h('span', { 'class': 'mq-thumb-in' });
+      tv.appendChild(tin);
+      item.appendChild(head); item.appendChild(tv);
+      item.addEventListener('click', function () { curTpl = t[0]; upd(); });
+      thumbs[t[0]] = tin; tplItems[t[0]] = item;
+      tplWrap.appendChild(item);
     });
-    ihead.appendChild(h('span', { 'class': 'mq-inbox-title' }, 'Inbox — signature preview'));
-    var prev = h('div');
-    prev.style.cssText = 'background:#ffffff;color:#222222;padding:20px;overflow:auto';
-    inbox.appendChild(ihead);
-    inbox.appendChild(prev);
+    var side = h('aside', { 'class': 'mq-side' });
+    side.appendChild(h('div', { 'class': 'mq-side-h' }, 'TEMPLATES'));
+    side.appendChild(tplWrap);
+    /* ---------- preview: a realistic email read window ---------- */
+    var ava = h('div', { 'class': 'mq-ava' }, '✉');
+    var senderName = h('div', { 'class': 'mq-sender' }, 'Your name');
+    var senderMail = h('div', { 'class': 'mq-smeta' }, 'to me');
+    var sigWrap = h('div', { 'class': 'mq-sig' });
+    var win = h('div', { 'class': 'mq-window' });
+    var whead = h('div', { 'class': 'mq-win-head' });
+    ['#ff5f57', '#febc2e', '#28c840'].forEach(function (c) {
+      var s = h('span', { 'class': 'mq-dot' }); s.style.background = c; whead.appendChild(s);
+    });
+    whead.appendChild(h('span', { 'class': 'mq-win-title' }, 'Inbox — how it lands in an inbox'));
+    win.appendChild(whead);
+    var mhead = h('div', { 'class': 'mq-mail-head' });
+    var mmeta = h('div', { 'class': 'mq-mail-meta' });
+    mmeta.appendChild(senderName); mmeta.appendChild(senderMail);
+    mhead.appendChild(ava); mhead.appendChild(mmeta);
+    win.appendChild(mhead);
+    win.appendChild(h('div', { 'class': 'mq-subject' }, 'Following up'));
+    var mbody = h('div', { 'class': 'mq-mail-body' });
+    mbody.appendChild(h('p', null, 'Hi there,'));
+    mbody.appendChild(h('p', null, 'Thanks for getting in touch — I will follow up shortly.'));
+    mbody.appendChild(h('p', null, 'Best regards,'));
+    win.appendChild(mbody);
+    win.appendChild(sigWrap);
+    /* ---------- data + signature builders ---------- */
     function data() {
       var d = {
         name: nameI.value.trim(), title: titleI.value.trim(), company: compI.value.trim(),
         email: emailI.value.trim(), phone: phoneI.value.trim(), website: webI.value.trim(),
         address: addrI.value.trim(), photo: photoUrlI.value.trim() || photoFile,
-        color: colorI.value || '#0b5cad', tpl: tplSel.value, socials: []
+        color: colorI.value || '#0d9488', tpl: curTpl, shape: photoShape,
+        font: fontSel.value, socials: [],
+        cta: { on: ctaOn.checked, text: ctaText.value.trim(), link: url(ctaLink.value), raw: ctaLink.value.trim(), color: ctaColorI.value || '#0d9488' },
+        banner: { on: banOn.checked, text: banText.value.trim(), color: banColorI.value || '#0d9488' }
       };
       socKeys.forEach(function (k, i) {
         var v = socI[k].value.trim();
@@ -8348,27 +8418,39 @@ function textDiff(a, b, opts) {
       });
       return out + '</div>';
     }
+    function ctaHtml(d, onDark) {
+      if (!d.cta.on || !d.cta.text) return '';
+      return '<div style="padding-top:12px;"><a href="' + esc(d.cta.link || '#') + '" style="display:inline-block;background:' + d.cta.color + ';color:#ffffff;text-decoration:none;font-family:Arial,Helvetica,sans-serif;font-size:12.5px;font-weight:bold;padding:8px 18px;border-radius:999px;' + (onDark ? 'border:2px solid rgba(255,255,255,.85);' : '') + '">' + esc(d.cta.text) + '</a></div>';
+    }
+    function bannerHtml(d) {
+      if (!d.banner.on || !d.banner.text) return '';
+      return '<table cellpadding="0" cellspacing="0" border="0" role="presentation" width="100%" style="margin-top:12px;"><tr><td style="background:' + d.banner.color + ';color:#ffffff;text-align:center;font-family:Arial,Helvetica,sans-serif;font-size:12px;font-weight:bold;padding:9px 14px;border-radius:8px;">' + esc(d.banner.text) + '</td></tr></table>';
+    }
     function sigClassic(d) {
-      var img = d.photo ? '<td valign="top" style="padding-right:16px;"><img src="' + esc(d.photo) + '" width="100" alt="" style="display:block;border-radius:50%;"></td>' : '';
+      var rad = d.shape === 'round' ? '50%' : '14px';
+      var img = d.photo ? '<td valign="top" style="padding-right:16px;"><img src="' + esc(d.photo) + '" width="100" alt="" style="display:block;border-radius:' + rad + ';"></td>' : '';
       var bl = d.photo ? 'border-left:3px solid ' + d.color + ';padding-left:16px;' : '';
       return '<table cellpadding="0" cellspacing="0" border="0" role="presentation" style="font-family:Arial,Helvetica,sans-serif;color:#222222;">'
         + '<tr>' + img + '<td valign="top" style="' + bl + '">'
-        + (d.name ? '<div style="font-size:18px;font-weight:bold;color:#111111;">' + esc(d.name) + '</div>' : '')
-        + (d.title ? '<div style="font-size:13px;font-weight:bold;color:' + d.color + ';">' + esc(d.title) + '</div>' : '')
+        + (d.name ? '<div style="font-size:18px;font-weight:bold;color:#111111;font-family:' + d.font + ';">' + esc(d.name) + '</div>' : '')
+        + (d.title ? '<div style="font-size:13px;font-weight:bold;color:' + d.color + ';font-family:' + d.font + ';">' + esc(d.title) + '</div>' : '')
         + (d.company ? '<div style="font-size:13px;color:#555555;">' + esc(d.company) + '</div>' : '')
         + '<div style="font-size:12.5px;line-height:1.75;padding-top:6px;">' + lines(d, d.color) + '</div>'
         + socialPills(d, d.color, '#ffffff')
+        + ctaHtml(d, false)
         + '</td></tr></table>';
     }
     function sigModern(d) {
-      var img = d.photo ? '<td valign="top" style="padding:12px 0 0 16px;"><img src="' + esc(d.photo) + '" width="80" alt="" style="display:block;border-radius:12px;"></td>' : '';
+      var rad = d.shape === 'round' ? '50%' : '12px';
+      var img = d.photo ? '<td valign="top" style="padding:12px 0 0 16px;"><img src="' + esc(d.photo) + '" width="80" alt="" style="display:block;border-radius:' + rad + ';"></td>' : '';
       return '<table cellpadding="0" cellspacing="0" border="0" role="presentation" style="font-family:Arial,Helvetica,sans-serif;color:#222222;">'
         + '<tr><td colspan="2" style="background:' + d.color + ';height:6px;font-size:0;line-height:0;">&nbsp;</td></tr>'
         + '<tr><td valign="top" style="padding-top:12px;">'
-        + (d.name ? '<div style="font-size:17px;font-weight:bold;color:#111111;">' + esc(d.name) + '</div>' : '')
-        + ((d.title || d.company) ? '<div style="font-size:13px;color:#555555;">' + esc([d.title, d.company].filter(Boolean).join(' · ')) + '</div>' : '')
+        + (d.name ? '<div style="font-size:17px;font-weight:bold;color:#111111;font-family:' + d.font + ';">' + esc(d.name) + '</div>' : '')
+        + ((d.title || d.company) ? '<div style="font-size:13px;color:#555555;font-family:' + d.font + ';">' + esc([d.title, d.company].filter(Boolean).join(' · ')) + '</div>' : '')
         + '<div style="font-size:12.5px;line-height:1.75;padding-top:6px;">' + lines(d, d.color) + '</div>'
         + socialPills(d, d.color, '#ffffff')
+        + ctaHtml(d, false)
         + '</td>' + img + '</tr></table>';
     }
     function sigCompact(d) {
@@ -8386,14 +8468,16 @@ function textDiff(a, b, opts) {
       if (d.name) head.push('<span style="font-weight:bold;color:#111111;">' + esc(d.name) + '</span>');
       if (d.title || d.company) head.push('<span style="color:#555555;">' + esc([d.title, d.company].filter(Boolean).join(', ')) + '</span>');
       return '<table cellpadding="0" cellspacing="0" border="0" role="presentation" style="font-family:Arial,Helvetica,sans-serif;color:#222222;"><tr><td>'
-        + (head.length ? '<div style="font-size:14px;">' + head.join(' <span style="color:' + d.color + ';font-weight:bold;">|</span> ') + '</div>' : '')
+        + (head.length ? '<div style="font-size:14px;font-family:' + d.font + ';">' + head.join(' <span style="color:' + d.color + ';font-weight:bold;">|</span> ') + '</div>' : '')
         + (bits.length ? '<div style="font-size:12.5px;padding-top:3px;">' + bits.join(' <span style="color:#999999;">·</span> ') + '</div>' : '')
         + (d.address ? '<div style="font-size:12.5px;color:#555555;padding-top:2px;">' + esc(d.address) + '</div>' : '')
         + soc
+        + ctaHtml(d, false)
         + '</td></tr></table>';
     }
     function sigBold(d) {
-      var img = d.photo ? '<td valign="middle" style="padding-right:16px;"><img src="' + esc(d.photo) + '" width="84" alt="" style="display:block;border-radius:50%;border:2px solid #ffffff;"></td>' : '';
+      var rad = d.shape === 'round' ? '50%' : '14px';
+      var img = d.photo ? '<td valign="middle" style="padding-right:16px;"><img src="' + esc(d.photo) + '" width="84" alt="" style="display:block;border-radius:' + rad + ';border:2px solid #ffffff;"></td>' : '';
       var L = [];
       if (d.email) L.push('<a href="mailto:' + esc(d.email) + '" style="color:#ffffff;text-decoration:none;">' + esc(d.email) + '</a>');
       if (d.phone) L.push('<a href="tel:' + esc(telHref(d.phone)) + '" style="color:#ffffff;text-decoration:none;">' + esc(d.phone) + '</a>');
@@ -8401,17 +8485,20 @@ function textDiff(a, b, opts) {
       if (d.address) L.push(esc(d.address));
       return '<table cellpadding="0" cellspacing="0" border="0" role="presentation" style="font-family:Arial,Helvetica,sans-serif;"><tr><td style="background:' + d.color + ';border-radius:10px;padding:18px 20px;">'
         + '<table cellpadding="0" cellspacing="0" border="0" role="presentation"><tr>' + img + '<td valign="middle">'
-        + (d.name ? '<div style="font-size:20px;font-weight:bold;color:#ffffff;">' + esc(d.name) + '</div>' : '')
-        + ((d.title || d.company) ? '<div style="font-size:13px;color:#ffffff;">' + esc([d.title, d.company].filter(Boolean).join(' · ')) + '</div>' : '')
+        + (d.name ? '<div style="font-size:20px;font-weight:bold;color:#ffffff;font-family:' + d.font + ';">' + esc(d.name) + '</div>' : '')
+        + ((d.title || d.company) ? '<div style="font-size:13px;color:#ffffff;font-family:' + d.font + ';">' + esc([d.title, d.company].filter(Boolean).join(' · ')) + '</div>' : '')
         + (L.length ? '<div style="font-size:12.5px;line-height:1.7;padding-top:6px;color:#ffffff;">' + L.join('<br>') + '</div>' : '')
         + socialPills(d, '#ffffff', d.color)
+        + ctaHtml(d, true)
         + '</td></tr></table></td></tr></table>';
     }
     function buildSig(d) {
-      if (d.tpl === 'modern') return sigModern(d);
-      if (d.tpl === 'compact') return sigCompact(d);
-      if (d.tpl === 'bold') return sigBold(d);
-      return sigClassic(d);
+      var s;
+      if (d.tpl === 'modern') s = sigModern(d);
+      else if (d.tpl === 'compact') s = sigCompact(d);
+      else if (d.tpl === 'bold') s = sigBold(d);
+      else s = sigClassic(d);
+      return s + bannerHtml(d);
     }
     function buildText(d) {
       var L = [];
@@ -8422,10 +8509,78 @@ function textDiff(a, b, opts) {
       if (d.website) L.push('W: ' + d.website);
       if (d.address) L.push(d.address);
       d.socials.forEach(function (s) { L.push(s.name + ': ' + s.href); });
+      if (d.cta.on && d.cta.text) L.push(d.cta.text + (d.cta.raw ? ': ' + d.cta.raw : ''));
+      if (d.banner.on && d.banner.text) L.push(d.banner.text);
       return L.join('\n');
     }
     function say(t) { msg.textContent = t; }
-    function upd() { prev.innerHTML = buildSig(data()); }
+    function updAvatar(d) {
+      ava.innerHTML = '';
+      if (d.photo) {
+        var im = h('img', { alt: '' });
+        im.src = d.photo;
+        ava.appendChild(im);
+      } else if (d.name) {
+        var parts = d.name.split(/\s+/).filter(Boolean);
+        ava.textContent = (parts.slice(0, 2).map(function (w) { return w.charAt(0).toUpperCase(); }).join('') || '✉');
+      } else ava.textContent = '✉';
+      ava.style.background = d.color;
+    }
+    function upd() {
+      var d = data();
+      sigWrap.innerHTML = buildSig(d);
+      senderName.textContent = d.name || 'Your name';
+      senderMail.textContent = d.email ? d.email + ' · to me' : 'to me';
+      updAvatar(d);
+      TPLS.forEach(function (t) {
+        var dd = {};
+        for (var k in d) dd[k] = d[k];
+        dd.tpl = t[0];
+        thumbs[t[0]].innerHTML = buildSig(dd);
+        if (curTpl === t[0]) tplItems[t[0]].classList.add('on'); else tplItems[t[0]].classList.remove('on');
+      });
+    }
+    function autoColor() {
+      var src = photoUrlI.value.trim() || photoFile;
+      if (!src) { say('Add a photo or logo first — then QoMail can pick an accent colour from it.'); return; }
+      var img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = function () {
+        try {
+          var n = 28, c = document.createElement('canvas');
+          c.width = n; c.height = n;
+          var x = c.getContext('2d');
+          x.drawImage(img, 0, 0, n, n);
+          var px = x.getImageData(0, 0, n, n).data, buckets = {}, i, k;
+          for (i = 0; i < px.length; i += 4) {
+            var r = px[i], g = px[i + 1], b = px[i + 2], a = px[i + 3];
+            if (a < 200) continue;
+            var mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+            if (mx > 245 && mn > 238) continue;
+            if (mx < 20) continue;
+            var key = (r >> 5) + ',' + (g >> 5) + ',' + (b >> 5);
+            var bk = buckets[key] || (buckets[key] = { r: 0, g: 0, b: 0, n: 0, sat: 0 });
+            bk.r += r; bk.g += g; bk.b += b; bk.n++;
+            bk.sat += mx === 0 ? 0 : (mx - mn) / mx;
+          }
+          var best = null, bs = -1;
+          for (k in buckets) {
+            var b2 = buckets[k], score = b2.n * (0.35 + b2.sat / b2.n);
+            if (score > bs) { bs = score; best = b2; }
+          }
+          if (!best) { say('No strong colour found in that image — try a different logo.'); return; }
+          function hx(v) { return ('0' + Math.round(v).toString(16)).slice(-2); }
+          var hex = '#' + hx(best.r / best.n) + hx(best.g / best.n) + hx(best.b / best.n);
+          colorI.value = hex;
+          upd();
+          say('Accent colour picked from your logo: ' + hex);
+        } catch (e) {
+          say('That image link does not allow colour reading — upload the image file instead.');
+        }
+      };
+      img.onerror = function () { say('Could not load that image.'); };
+      img.src = src;
+    }
     function copyTextFallback(text, okMsg) {
       var ta = h('textarea'); ta.value = text; ta.style.cssText = 'position:fixed;left:-9999px;top:0;';
       document.body.appendChild(ta); ta.select();
@@ -8488,34 +8643,90 @@ function textDiff(a, b, opts) {
       };
       rd.readAsDataURL(f);
     });
-    [nameI, titleI, compI, emailI, phoneI, webI, addrI, photoUrlI].forEach(function (i) { i.addEventListener('input', upd); });
+    /* ---------- form panels ---------- */
+    function panel(title, kids) {
+      var p = h('section', { 'class': 'mq-panel' });
+      p.appendChild(h('h3', null, title));
+      kids.forEach(function (k) { p.appendChild(k); });
+      return p;
+    }
+    function rowOf(a, b) {
+      var r = h('div', { 'class': 'row' });
+      r.appendChild(a);
+      if (b) r.appendChild(b);
+      return r;
+    }
+    function checkLine(boxEl, label) {
+      var l = h('label', { 'class': 'mq-check' });
+      l.appendChild(boxEl);
+      l.appendChild(document.createTextNode(label));
+      return l;
+    }
+    var shapeSeg = h('div', { 'class': 'mq-seg' });
+    var roundBtn = h('button', { type: 'button', 'class': 'on' }, 'Round');
+    var squareBtn = h('button', { type: 'button' }, 'Square');
+    roundBtn.addEventListener('click', function () { photoShape = 'round'; roundBtn.classList.add('on'); squareBtn.classList.remove('on'); upd(); });
+    squareBtn.addEventListener('click', function () { photoShape = 'square'; squareBtn.classList.add('on'); roundBtn.classList.remove('on'); upd(); });
+    shapeSeg.appendChild(roundBtn); shapeSeg.appendChild(squareBtn);
+    var shapeRow = h('div', { 'class': 'mq-shaperow' });
+    shapeRow.appendChild(h('span', { 'class': 'mq-shapelab' }, 'Photo shape'));
+    shapeRow.appendChild(shapeSeg);
+    ctaOn.addEventListener('change', function () { ctaFields.style.display = ctaOn.checked ? '' : 'none'; upd(); });
+    banOn.addEventListener('change', function () { banFields.style.display = banOn.checked ? '' : 'none'; upd(); });
+    var form = h('div', { 'class': 'mq-form' });
+    form.appendChild(panel('1 · Your details', [
+      rowOf(field('Full name', nameI), field('Job title', titleI)),
+      rowOf(field('Company', compI), field('Email', emailI)),
+      rowOf(field('Phone', phoneI), field('Website', webI)),
+      field('Address (optional)', addrI)
+    ]));
+    form.appendChild(panel('2 · Photo or logo', [
+      field('Choose from your device', fileI),
+      field('…or paste an image link (URL)', photoUrlI),
+      shapeRow,
+      h('p', { 'class': 'mq-note' }, 'Your photo is processed inside your browser — it is never uploaded or stored.')
+    ]));
+    form.appendChild(panel('3 · Social links', [
+      rowOf(field(socNames[0], socI[socKeys[0]]), field(socNames[1], socI[socKeys[1]])),
+      rowOf(field(socNames[2], socI[socKeys[2]]), field(socNames[3], socI[socKeys[3]])),
+      rowOf(field(socNames[4], socI[socKeys[4]]), field(socNames[5], socI[socKeys[5]]))
+    ]));
+    var autoRow = h('div', { 'class': 'mq-autorow' });
+    autoRow.appendChild(autoBtn);
+    form.appendChild(panel('4 · Design', [
+      field('Accent colour', colorI),
+      swRow,
+      autoRow,
+      field('Name & title font', fontSel)
+    ]));
+    form.appendChild(panel('5 · Extras', [
+      checkLine(ctaOn, 'Add a call-to-action button'),
+      ctaFields,
+      checkLine(banOn, 'Add a banner strip'),
+      banFields,
+      h('p', { 'class': 'mq-note' }, 'The button and banner become part of the signature itself — they copy and download with it.')
+    ]));
+    /* ---------- preview column + actions ---------- */
+    var prevCol = h('div', { 'class': 'mq-prev-col' });
+    prevCol.appendChild(win);
+    var actions = h('div', { 'class': 'mq-actions' });
+    var copyBtn = btn('Copy signature', copySig); copyBtn.classList.add('mq-primary');
+    var htmlBtn = btn('Copy HTML code', copyHtml); htmlBtn.classList.add('mq-ghost');
+    var dlBtn = btn('Download HTML file', downloadHtml); dlBtn.classList.add('mq-ghost');
+    actions.appendChild(copyBtn); actions.appendChild(htmlBtn); actions.appendChild(dlBtn);
+    prevCol.appendChild(actions);
+    prevCol.appendChild(msg);
+    prevCol.appendChild(h('p', { 'class': 'mq-note' }, 'Private by design: your details and photo are processed inside your browser — nothing is uploaded or stored. QoMail builds your signature only; it does not send or receive email.'));
+    /* ---------- assemble ---------- */
+    var studio = h('div', { 'class': 'mq-studio' });
+    studio.appendChild(side);
+    studio.appendChild(form);
+    studio.appendChild(prevCol);
+    box.appendChild(studio);
+    [nameI, titleI, compI, emailI, phoneI, webI, addrI, photoUrlI, ctaText, ctaLink, banText].forEach(function (i) { i.addEventListener('input', upd); });
     socKeys.forEach(function (k) { socI[k].addEventListener('input', upd); });
-    colorI.addEventListener('input', upd);
-    tplSel.addEventListener('change', upd);
-    var row = h('div');
-    row.appendChild(btn('Copy signature', copySig));
-    row.appendChild(btn('Copy HTML code', copyHtml));
-    row.appendChild(btn('Download HTML file', downloadHtml));
-    box.appendChild(field('Full name', nameI));
-    box.appendChild(field('Job title', titleI));
-    box.appendChild(field('Company', compI));
-    box.appendChild(field('Email', emailI));
-    box.appendChild(field('Phone', phoneI));
-    box.appendChild(field('Website', webI));
-    box.appendChild(field('Address (optional)', addrI));
-    box.appendChild(h('p', null, 'Photo or logo (optional)'));
-    box.appendChild(field('Choose from your device', fileI));
-    box.appendChild(field('…or paste an image link (URL)', photoUrlI));
-    box.appendChild(h('p', null, 'Social links (optional)'));
-    socKeys.forEach(function (k, i) { box.appendChild(field(socNames[i], socI[k])); });
-    box.appendChild(field('Accent colour', colorI));
-    box.appendChild(swRow);
-    box.appendChild(field('Template', tplSel));
-    box.appendChild(row);
-    box.appendChild(msg);
-    box.appendChild(h('p', null, 'Private by design: your details and photo are processed inside your browser — nothing is uploaded or stored.'));
-    box.appendChild(h('p', null, 'Live preview'));
-    box.appendChild(inbox);
+    [colorI, ctaColorI, banColorI].forEach(function (i) { i.addEventListener('input', upd); });
+    fontSel.addEventListener('change', upd);
     upd();
   }
 
