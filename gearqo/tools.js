@@ -8540,6 +8540,41 @@ function textDiff(a, b, opts) {
       } else ava.textContent = '✉';
       ava.style.background = d.color;
     }
+    /* ---------- preview-window combinations (owner spec 2026-12-28 21:02):
+       every colour as a PREMIUM COMBINATION for the inbox preview window.
+       A preset only sets --mqw-* variables on the window element; buildSig()
+       never reads them, so the copied / downloaded signature HTML is never
+       affected. 'match' (the default) clears the overrides and the window
+       follows the signature accent colour, as before. Night Mode darkens the
+       window chrome and message area with light text, while the signature
+       keeps its own colours on its own white background (--mqw-sigbg). */
+    var WIN_PRESETS = [
+      ['match', 'Match my colour', 'linear-gradient(90deg,#0a6e63,#0d9488 55%,#35b5a7)', null],
+      ['midnight', 'Midnight · Black & White', 'linear-gradient(90deg,#050505,#1b1b1d 55%,#3f3f42)', { bg: '#ffffff', rgb: '17,17,17', head: ['#050505', '#1b1b1d', '#3f3f42'], ink: '#111418', sub: '#6b7280', body: '#333a42', border: 'rgba(0,0,0,.42)', gap: '#ffffff', sigbg: 'transparent' }],
+      ['night', 'Night Mode', 'linear-gradient(90deg,#0a0b0e,#171a20 55%,#262a33)', { bg: '#16181d', rgb: '255,255,255', head: ['#0a0b0e', '#171a20', '#262a33'], ink: '#f2f4f7', sub: '#9aa3ad', body: '#c9ced6', border: 'rgba(255,255,255,.16)', gap: '#16181d', sigbg: '#ffffff' }],
+      ['navy', 'Navy Premium', 'linear-gradient(90deg,#081c3a,#10294f 55%,#1d4076)', { bg: '#ffffff', rgb: '176,141,62', head: ['#081c3a', '#10294f', '#1d4076'], ink: '#13233f', sub: '#68707c', body: '#39424f', border: 'rgba(176,141,62,.55)', gap: '#ffffff', sigbg: 'transparent' }],
+      ['maroon', 'Maroon Premium', 'linear-gradient(90deg,#33060f,#57101f 55%,#7c1d2e)', { bg: '#ffffff', rgb: '146,44,62', head: ['#33060f', '#57101f', '#7c1d2e'], ink: '#2b1116', sub: '#7d6d70', body: '#4c383d', border: 'rgba(146,44,62,.5)', gap: '#ffffff', sigbg: 'transparent' }]
+    ];
+    var winPreset = 'match';
+    function applyWinTheme() {
+      var p = null, st = win.style;
+      WIN_PRESETS.forEach(function (w) { if (w[0] === winPreset) p = w[3]; });
+      if (!p) {
+        ['--mqw-bg', '--mqw-rgb', '--mqw-head1', '--mqw-head2', '--mqw-head3', '--mqw-ink', '--mqw-sub', '--mqw-body', '--mqw-border', '--mqw-gap', '--mqw-sigbg'].forEach(function (v) { st.removeProperty(v); });
+        return;
+      }
+      st.setProperty('--mqw-bg', p.bg);
+      st.setProperty('--mqw-rgb', p.rgb);
+      st.setProperty('--mqw-head1', p.head[0]);
+      st.setProperty('--mqw-head2', p.head[1]);
+      st.setProperty('--mqw-head3', p.head[2]);
+      st.setProperty('--mqw-ink', p.ink);
+      st.setProperty('--mqw-sub', p.sub);
+      st.setProperty('--mqw-body', p.body);
+      st.setProperty('--mqw-border', p.border);
+      st.setProperty('--mqw-gap', p.gap);
+      st.setProperty('--mqw-sigbg', p.sigbg);
+    }
     function upd() {
       var d = data();
       var _rgb = mqRgb(d.color);
@@ -8547,6 +8582,7 @@ function textDiff(a, b, opts) {
       win.style.setProperty('--mqa-rgb', _rgb.join(','));
       win.style.setProperty('--mqa-deep', mqCss(mqShade(_rgb, 0.62)));
       win.style.setProperty('--mqa-light', mqCss(mqLighten(_rgb, 0.22)));
+      applyWinTheme();
       sigWrap.innerHTML = buildSig(d);
       senderName.textContent = d.name || 'Your name';
       senderMail.textContent = d.email ? d.email + ' · to me' : 'to me';
@@ -8715,10 +8751,33 @@ function textDiff(a, b, opts) {
     ]);
     var autoRow = h('div', { 'class': 'mq-autorow' });
     autoRow.appendChild(autoBtn);
+    /* window combination presets (window theme only — never the signature) */
+    var winRow = h('div', { 'class': 'mq-winrow', 'aria-label': 'Preview window combinations' });
+    var winChips = {};
+    WIN_PRESETS.forEach(function (w) {
+      var c = h('button', { type: 'button', 'class': 'mq-wchip' });
+      var sw = h('span', { 'class': 'mq-wsw' }); sw.style.background = w[2];
+      c.appendChild(sw);
+      c.appendChild(document.createTextNode(w[1]));
+      c.addEventListener('click', function () {
+        winPreset = w[0];
+        for (var k in winChips) winChips[k].classList.toggle('on', k === winPreset);
+        upd();
+        say(w[0] === 'match' ? 'Preview window now follows your accent colour.' : 'Preview window: ' + w[1] + ' — your signature itself is unchanged.');
+      });
+      winChips[w[0]] = c;
+      winRow.appendChild(c);
+    });
+    winChips.match.classList.add('on');
+    var winThemeBlock = h('div');
+    winThemeBlock.appendChild(h('div', { 'class': 'mq-subh' }, 'WINDOW COMBINATIONS'));
+    winThemeBlock.appendChild(winRow);
+    winThemeBlock.appendChild(h('p', { 'class': 'mq-note' }, 'Premium colour combinations for the preview window — pick one to see your signature in a different inbox mood. Your signature keeps its own colours.'));
     var pDesign = panel('4 · Design', [
       field('Accent colour', colorI),
       swRow,
       autoRow,
+      winThemeBlock,
       field('Name & title font', fontSel)
     ]);
     var pExtras = panel('5 · Extras', [
