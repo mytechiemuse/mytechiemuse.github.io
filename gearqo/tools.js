@@ -8673,49 +8673,103 @@ function textDiff(a, b, opts) {
     shapeRow.appendChild(shapeSeg);
     ctaOn.addEventListener('change', function () { ctaFields.style.display = ctaOn.checked ? '' : 'none'; upd(); });
     banOn.addEventListener('change', function () { banFields.style.display = banOn.checked ? '' : 'none'; upd(); });
-    var form = h('div', { 'class': 'mq-form' });
-    form.appendChild(panel('1 · Your details', [
+    /* ---------- wizard (owner UX rule, 2026-12-28): the panels become steps —
+       let people in easily and let them complete details step by step inside,
+       instead of facing one big form up front. Nothing is mandatory: every
+       step can be skipped and the signature builds live from whatever is given. */
+    var pDetails = panel('1 · Your details', [
       rowOf(field('Full name', nameI), field('Job title', titleI)),
       rowOf(field('Company', compI), field('Email', emailI)),
       rowOf(field('Phone', phoneI), field('Website', webI)),
       field('Address (optional)', addrI)
-    ]));
-    form.appendChild(panel('2 · Photo or logo', [
+    ]);
+    var pPhoto = panel('2 · Photo or logo', [
       field('Choose from your device', fileI),
       field('…or paste an image link (URL)', photoUrlI),
       shapeRow,
       h('p', { 'class': 'mq-note' }, 'Your photo is processed inside your browser — it is never uploaded or stored.')
-    ]));
-    form.appendChild(panel('3 · Social links', [
+    ]);
+    var pSocial = panel('3 · Social links', [
       rowOf(field(socNames[0], socI[socKeys[0]]), field(socNames[1], socI[socKeys[1]])),
       rowOf(field(socNames[2], socI[socKeys[2]]), field(socNames[3], socI[socKeys[3]])),
       rowOf(field(socNames[4], socI[socKeys[4]]), field(socNames[5], socI[socKeys[5]]))
-    ]));
+    ]);
     var autoRow = h('div', { 'class': 'mq-autorow' });
     autoRow.appendChild(autoBtn);
-    form.appendChild(panel('4 · Design', [
+    var pDesign = panel('4 · Design', [
       field('Accent colour', colorI),
       swRow,
       autoRow,
       field('Name & title font', fontSel)
-    ]));
-    form.appendChild(panel('5 · Extras', [
+    ]);
+    var pExtras = panel('5 · Extras', [
       checkLine(ctaOn, 'Add a call-to-action button'),
       ctaFields,
       checkLine(banOn, 'Add a banner strip'),
       banFields,
       h('p', { 'class': 'mq-note' }, 'The button and banner become part of the signature itself — they copy and download with it.')
-    ]));
-    /* ---------- preview column + actions ---------- */
-    var prevCol = h('div', { 'class': 'mq-prev-col' });
-    prevCol.appendChild(win);
+    ]);
+    /* finish step carries the copy / download actions */
     var actions = h('div', { 'class': 'mq-actions' });
     var copyBtn = btn('Copy signature', copySig); copyBtn.classList.add('mq-primary');
     var htmlBtn = btn('Copy HTML code', copyHtml); htmlBtn.classList.add('mq-ghost');
     var dlBtn = btn('Download HTML file', downloadHtml); dlBtn.classList.add('mq-ghost');
     actions.appendChild(copyBtn); actions.appendChild(htmlBtn); actions.appendChild(dlBtn);
-    prevCol.appendChild(actions);
-    prevCol.appendChild(msg);
+    var pFinish = panel('6 · Finish', [
+      h('p', { 'class': 'mq-note' }, 'Your signature is ready — it has been building live in the preview as you typed. Copy it and paste it into your email app; the steps for Gmail and Outlook are just below the tool. You can go back to any step and change anything.'),
+      actions
+    ]);
+    var steps = [pDetails, pPhoto, pSocial, pDesign, pExtras, pFinish];
+    var stepNames = ['Details', 'Photo', 'Social', 'Design', 'Extras', 'Finish'];
+    var SKIPPABLE = { 1: true, 2: true, 4: true };
+    var curStep = 0;
+    var prog = h('div', { 'class': 'mq-progress', 'aria-label': 'Signature steps' });
+    var pSteps = [];
+    stepNames.forEach(function (nm, i) {
+      var b = h('button', { type: 'button', 'class': 'mq-pstep' });
+      var num = h('span', { 'class': 'mq-pn' }, String(i + 1));
+      b.appendChild(num);
+      b.appendChild(document.createTextNode(nm));
+      b.addEventListener('click', function () { showStep(i); });
+      pSteps.push({ btn: b, num: num });
+      prog.appendChild(b);
+    });
+    var backBtn = btn('← Back', function () { showStep(curStep - 1); }); backBtn.classList.add('mq-ghost');
+    var skipBtn = btn('Skip', function () { showStep(curStep + 1); }); skipBtn.classList.add('mq-ghost');
+    var getBtn = btn('Get my signature', function () { showStep(steps.length - 1); }); getBtn.classList.add('mq-ghost');
+    var nextBtn = btn('Next →', function () { showStep(curStep + 1); }); nextBtn.classList.add('mq-primary');
+    var nav = h('div', { 'class': 'mq-wiznav' });
+    nav.appendChild(backBtn);
+    nav.appendChild(skipBtn);
+    nav.appendChild(h('span', { 'class': 'mq-sp' }));
+    nav.appendChild(getBtn);
+    nav.appendChild(nextBtn);
+    function showStep(i) {
+      if (i < 0) i = 0;
+      if (i > steps.length - 1) i = steps.length - 1;
+      curStep = i;
+      steps.forEach(function (p, j) { p.style.display = j === i ? '' : 'none'; });
+      pSteps.forEach(function (ps, j) {
+        if (j === i) { ps.btn.classList.add('on'); ps.btn.setAttribute('aria-current', 'step'); }
+        else { ps.btn.classList.remove('on'); ps.btn.removeAttribute('aria-current'); }
+        ps.btn.classList.toggle('done', j < i);
+        ps.num.textContent = j < i ? '✓' : String(j + 1);
+      });
+      backBtn.style.display = i === 0 ? 'none' : '';
+      skipBtn.style.display = SKIPPABLE[i] ? '' : 'none';
+      nextBtn.style.display = i === steps.length - 1 ? 'none' : '';
+      nextBtn.textContent = i === steps.length - 2 ? 'Finish →' : 'Next →';
+      getBtn.style.display = i === steps.length - 1 ? 'none' : '';
+    }
+    var form = h('div', { 'class': 'mq-form' });
+    form.appendChild(prog);
+    steps.forEach(function (p) { form.appendChild(p); });
+    form.appendChild(nav);
+    form.appendChild(msg);
+    showStep(0);
+    /* ---------- preview column (the actions live on the wizard's finish step) ---------- */
+    var prevCol = h('div', { 'class': 'mq-prev-col' });
+    prevCol.appendChild(win);
     prevCol.appendChild(h('p', { 'class': 'mq-note' }, 'Private by design: your details and photo are processed inside your browser — nothing is uploaded or stored. QoMail builds your signature only; it does not send or receive email.'));
     /* ---------- assemble ---------- */
     var studio = h('div', { 'class': 'mq-studio' });

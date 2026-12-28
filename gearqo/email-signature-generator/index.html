@@ -87,6 +87,19 @@ gtag('config', 'G-C4V6BJZMQV');
 @media(min-width:1081px){.mq-prev-col{position:sticky;top:14px}}
 @media(max-width:1080px){.mq-studio{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.mq-side{grid-column:1/-1}.mq-tpls{display:flex;gap:10px;overflow-x:auto;padding-bottom:6px}.mq-tpl{flex:0 0 220px;margin:0}}
 @media(max-width:700px){.mq-studio{grid-template-columns:minmax(0,1fr)}#tool[data-t="email-signature-generator"]{padding:0 12px 16px}#tool[data-t="email-signature-generator"]::before{margin:0 -12px 14px;padding:12px}}
+/* QoMail wizard (2026-12-28): step-by-step form — progress pills + step navigation.
+   One step shows at a time; the preview keeps building live beside it. */
+.mq-progress{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 14px}
+.mq-pstep{display:inline-flex;align-items:center;gap:7px;background:rgba(255,255,255,.03);border:1px solid rgba(148,197,255,.16);color:#a7c8c2;border-radius:999px;padding:5px 12px 5px 6px;font:inherit;font-size:.8rem;font-weight:700;cursor:pointer}
+.mq-pstep:hover{border-color:rgba(20,184,166,.55)}
+.mq-pstep .mq-pn{width:22px;height:22px;border-radius:50%;background:rgba(20,184,166,.14);color:#8fb8b2;display:inline-flex;align-items:center;justify-content:center;font-size:.74rem;flex:none}
+.mq-pstep.on{border-color:#14b8a6;background:rgba(20,184,166,.1);color:#e6fffa;box-shadow:0 0 0 1px #14b8a6}
+.mq-pstep.on .mq-pn{background:#0d9488;color:#fff}
+.mq-pstep.done{color:#d9f6f0}
+.mq-pstep.done .mq-pn{background:#134e4a;color:#5eead4}
+.mq-wiznav{display:flex;align-items:center;flex-wrap:wrap;gap:2px 10px;margin-top:2px}
+.mq-wiznav .mq-sp{flex:1}
+@media(max-width:700px){.mq-pstep{font-size:.74rem;padding:4px 10px 4px 5px;gap:6px}.mq-pstep .mq-pn{width:20px;height:20px}}
 </style>
 <div id="pwaBar"><div class="t">📲 Get the <b>Gearqo</b> app — Completely Free, no Play Store needed<span style="display:block;margin-top:3px;font-size:12.5px;line-height:1.45;color:#b9bfc9">100% free. It only adds this website as an app on your phone — nothing else will be installed. No sign-up, remove anytime.</span></div><button class="go" id="pwaGo">Install</button><button class="x" id="pwaX" aria-label="Close">✕</button></div>
 <button id="pwaPill">📲 Get the app</button>
