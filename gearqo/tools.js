@@ -8283,6 +8283,20 @@ function textDiff(a, b, opts) {
       return url(u);
     }
     function telHref(p) { return String(p || '').replace(/[\s()\-]/g, ''); }
+    /* preview-window colour combination: derived live from the accent colour so
+       the inbox window's band/tints always match the signature's accent. These
+       variables style the WINDOW chrome only — buildSig() output (what is
+       copied/downloaded) never reads them. */
+    function mqRgb(hex) {
+      var s = String(hex || '').replace('#', '');
+      if (s.length === 3) s = s.charAt(0) + s.charAt(0) + s.charAt(1) + s.charAt(1) + s.charAt(2) + s.charAt(2);
+      var n = parseInt(s, 16);
+      if (s.length !== 6 || isNaN(n)) return [13, 148, 136];
+      return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    }
+    function mqShade(rgb, f) { return rgb.map(function (v) { return Math.max(0, Math.min(255, Math.round(v * f))); }); }
+    function mqLighten(rgb, f) { return rgb.map(function (v) { return Math.round(v + (255 - v) * f); }); }
+    function mqCss(rgb) { return 'rgb(' + rgb.join(',') + ')'; }
     function webLabel(w) { return String(w || '').replace(/^https?:\/\//i, '').replace(/\/$/, ''); }
     var photoFile = '';
     var photoShape = 'round';
@@ -8528,6 +8542,11 @@ function textDiff(a, b, opts) {
     }
     function upd() {
       var d = data();
+      var _rgb = mqRgb(d.color);
+      win.style.setProperty('--mqa', d.color);
+      win.style.setProperty('--mqa-rgb', _rgb.join(','));
+      win.style.setProperty('--mqa-deep', mqCss(mqShade(_rgb, 0.62)));
+      win.style.setProperty('--mqa-light', mqCss(mqLighten(_rgb, 0.22)));
       sigWrap.innerHTML = buildSig(d);
       senderName.textContent = d.name || 'Your name';
       senderMail.textContent = d.email ? d.email + ' · to me' : 'to me';
