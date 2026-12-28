@@ -7959,19 +7959,19 @@ function textDiff(a, b, opts) {
     function telHref(p) { return String(p || '').replace(/[\s()\-]/g, ''); }
     function webLabel(w) { return String(w || '').replace(/^https?:\/\//i, '').replace(/\/$/, ''); }
     var photoFile = '';
-    var nameI = txt({ placeholder: 'e.g. Aisha Khan', autocomplete: 'name' });
-    var titleI = txt({ placeholder: 'e.g. Sales Manager' });
-    var compI = txt({ placeholder: 'e.g. Sunrise Traders' });
-    var emailI = txt({ placeholder: 'you@example.com', autocomplete: 'email' }); emailI.type = 'email';
-    var phoneI = txt({ placeholder: '+971 50 123 4567', autocomplete: 'tel' }); phoneI.type = 'tel';
-    var webI = txt({ placeholder: 'example.com' });
-    var addrI = txt({ placeholder: 'Office 12, Industrial Area 6' });
+    var nameI = txt({ autocomplete: 'name' });
+    var titleI = txt({});
+    var compI = txt({});
+    var emailI = txt({ autocomplete: 'email' }); emailI.type = 'email';
+    var phoneI = txt({ autocomplete: 'tel' }); phoneI.type = 'tel';
+    var webI = txt({});
+    var addrI = txt({});
     var fileI = h('input', { type: 'file', accept: 'image/*' });
-    var photoUrlI = txt({ placeholder: 'https://example.com/logo.png' });
+    var photoUrlI = txt({});
     var socNames = ['LinkedIn', 'X', 'Instagram', 'YouTube', 'Facebook', 'WhatsApp'];
     var socKeys = ['linkedin', 'x', 'instagram', 'youtube', 'facebook', 'whatsapp'];
     var socI = {};
-    socKeys.forEach(function (k) { socI[k] = txt({ placeholder: k === 'whatsapp' ? 'WhatsApp number or link' : 'Profile link' }); });
+    socKeys.forEach(function (k) { socI[k] = txt({}); });
     var colorI = h('input', { type: 'color', value: '#0b5cad' });
     var swRow = h('div');
     ['#0b5cad', '#0e7c61', '#7c3aed', '#c0392b', '#b8860b', '#222222'].forEach(function (c) {
@@ -7983,8 +7983,16 @@ function textDiff(a, b, opts) {
     var tplSel = h('select');
     [['classic', 'Classic — photo left, details right'], ['modern', 'Modern — colour bar on top'], ['compact', 'Compact — text only, no photo'], ['bold', 'Bold — big name on a colour block']].forEach(function (o) { tplSel.appendChild(h('option', { value: o[0] }, o[1])); });
     var msg = h('p', { 'aria-live': 'polite' }); msg.style.minHeight = '1.2em';
-    var prev = h('div', { 'class': 'res' });
+    var inbox = h('div', { 'class': 'res mq-inbox' });
+    var ihead = h('div', { 'class': 'mq-inbox-head' });
+    ['#ff5f57', '#febc2e', '#28c840'].forEach(function (c) {
+      var s = h('span', { 'class': 'mq-dot' }); s.style.background = c; ihead.appendChild(s);
+    });
+    ihead.appendChild(h('span', { 'class': 'mq-inbox-title' }, 'Inbox — signature preview'));
+    var prev = h('div');
     prev.style.cssText = 'background:#ffffff;color:#222222;padding:20px;overflow:auto';
+    inbox.appendChild(ihead);
+    inbox.appendChild(prev);
     function data() {
       var d = {
         name: nameI.value.trim(), title: titleI.value.trim(), company: compI.value.trim(),
@@ -8019,7 +8027,7 @@ function textDiff(a, b, opts) {
       var bl = d.photo ? 'border-left:3px solid ' + d.color + ';padding-left:16px;' : '';
       return '<table cellpadding="0" cellspacing="0" border="0" role="presentation" style="font-family:Arial,Helvetica,sans-serif;color:#222222;">'
         + '<tr>' + img + '<td valign="top" style="' + bl + '">'
-        + '<div style="font-size:18px;font-weight:bold;color:#111111;">' + esc(d.name || 'Your Name') + '</div>'
+        + (d.name ? '<div style="font-size:18px;font-weight:bold;color:#111111;">' + esc(d.name) + '</div>' : '')
         + (d.title ? '<div style="font-size:13px;font-weight:bold;color:' + d.color + ';">' + esc(d.title) + '</div>' : '')
         + (d.company ? '<div style="font-size:13px;color:#555555;">' + esc(d.company) + '</div>' : '')
         + '<div style="font-size:12.5px;line-height:1.75;padding-top:6px;">' + lines(d, d.color) + '</div>'
@@ -8031,7 +8039,7 @@ function textDiff(a, b, opts) {
       return '<table cellpadding="0" cellspacing="0" border="0" role="presentation" style="font-family:Arial,Helvetica,sans-serif;color:#222222;">'
         + '<tr><td colspan="2" style="background:' + d.color + ';height:6px;font-size:0;line-height:0;">&nbsp;</td></tr>'
         + '<tr><td valign="top" style="padding-top:12px;">'
-        + '<div style="font-size:17px;font-weight:bold;color:#111111;">' + esc(d.name || 'Your Name') + '</div>'
+        + (d.name ? '<div style="font-size:17px;font-weight:bold;color:#111111;">' + esc(d.name) + '</div>' : '')
         + ((d.title || d.company) ? '<div style="font-size:13px;color:#555555;">' + esc([d.title, d.company].filter(Boolean).join(' · ')) + '</div>' : '')
         + '<div style="font-size:12.5px;line-height:1.75;padding-top:6px;">' + lines(d, d.color) + '</div>'
         + socialPills(d, d.color, '#ffffff')
@@ -8048,10 +8056,11 @@ function textDiff(a, b, opts) {
           return '<a href="' + esc(s.href) + '" style="color:' + d.color + ';text-decoration:none;font-weight:bold;">' + esc(s.name) + '</a>';
         }).join(' <span style="color:#999999;">|</span> ') + '</div>';
       }
+      var head = [];
+      if (d.name) head.push('<span style="font-weight:bold;color:#111111;">' + esc(d.name) + '</span>');
+      if (d.title || d.company) head.push('<span style="color:#555555;">' + esc([d.title, d.company].filter(Boolean).join(', ')) + '</span>');
       return '<table cellpadding="0" cellspacing="0" border="0" role="presentation" style="font-family:Arial,Helvetica,sans-serif;color:#222222;"><tr><td>'
-        + '<div style="font-size:14px;"><span style="font-weight:bold;color:#111111;">' + esc(d.name || 'Your Name') + '</span>'
-        + ((d.title || d.company) ? ' <span style="color:' + d.color + ';font-weight:bold;">|</span> <span style="color:#555555;">' + esc([d.title, d.company].filter(Boolean).join(', ')) + '</span>' : '')
-        + '</div>'
+        + (head.length ? '<div style="font-size:14px;">' + head.join(' <span style="color:' + d.color + ';font-weight:bold;">|</span> ') + '</div>' : '')
         + (bits.length ? '<div style="font-size:12.5px;padding-top:3px;">' + bits.join(' <span style="color:#999999;">·</span> ') + '</div>' : '')
         + (d.address ? '<div style="font-size:12.5px;color:#555555;padding-top:2px;">' + esc(d.address) + '</div>' : '')
         + soc
@@ -8066,7 +8075,7 @@ function textDiff(a, b, opts) {
       if (d.address) L.push(esc(d.address));
       return '<table cellpadding="0" cellspacing="0" border="0" role="presentation" style="font-family:Arial,Helvetica,sans-serif;"><tr><td style="background:' + d.color + ';border-radius:10px;padding:18px 20px;">'
         + '<table cellpadding="0" cellspacing="0" border="0" role="presentation"><tr>' + img + '<td valign="middle">'
-        + '<div style="font-size:20px;font-weight:bold;color:#ffffff;">' + esc(d.name || 'Your Name') + '</div>'
+        + (d.name ? '<div style="font-size:20px;font-weight:bold;color:#ffffff;">' + esc(d.name) + '</div>' : '')
         + ((d.title || d.company) ? '<div style="font-size:13px;color:#ffffff;">' + esc([d.title, d.company].filter(Boolean).join(' · ')) + '</div>' : '')
         + (L.length ? '<div style="font-size:12.5px;line-height:1.7;padding-top:6px;color:#ffffff;">' + L.join('<br>') + '</div>' : '')
         + socialPills(d, '#ffffff', d.color)
@@ -8079,7 +8088,8 @@ function textDiff(a, b, opts) {
       return sigClassic(d);
     }
     function buildText(d) {
-      var L = [d.name || 'Your Name'];
+      var L = [];
+      if (d.name) L.push(d.name);
       if (d.title || d.company) L.push([d.title, d.company].filter(Boolean).join(', '));
       if (d.email) L.push('E: ' + d.email);
       if (d.phone) L.push('P: ' + d.phone);
@@ -8179,7 +8189,7 @@ function textDiff(a, b, opts) {
     box.appendChild(msg);
     box.appendChild(h('p', null, 'Private by design: your details and photo are processed inside your browser — nothing is uploaded or stored.'));
     box.appendChild(h('p', null, 'Live preview'));
-    box.appendChild(prev);
+    box.appendChild(inbox);
     upd();
   }
 

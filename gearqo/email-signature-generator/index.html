@@ -37,6 +37,16 @@ gtag('config', 'G-C4V6BJZMQV');
 /* backlink (2026-12-24): back arrow to this tool's section */
 .backlink{display:inline-flex;align-items:center;gap:5px;margin-top:16px;padding:4px 8px 4px 0;color:#ecc987;font-weight:700;font-size:15px;text-decoration:none}
 .backlink .bl-arr{font-size:26px;font-weight:800;line-height:1}
+
+/* Mailqo premium skin (2026-12-28): teal-branded card, soft shadow, inbox-style preview */
+#tool[data-t="email-signature-generator"]{background:linear-gradient(180deg,#0e2a2e,#0a1a24);border:1px solid rgba(20,184,166,.5);border-radius:16px;box-shadow:0 18px 44px rgba(0,0,0,.5),0 0 0 1px rgba(13,148,136,.14);padding:0 20px 20px;overflow:hidden}
+#tool[data-t="email-signature-generator"]::before{content:"✉  MAILQO · EMAIL SIGNATURE STUDIO";display:block;margin:0 -20px 16px;padding:13px 20px;background:linear-gradient(90deg,#0f766e,#0d9488 55%,#14b8a6);color:#fff;font-weight:800;letter-spacing:.08em;font-size:.8rem}
+#tool[data-t="email-signature-generator"] input,#tool[data-t="email-signature-generator"] select{border-color:#175263}
+#tool[data-t="email-signature-generator"] input:focus,#tool[data-t="email-signature-generator"] select:focus{border-color:#14b8a6;outline:3px solid rgba(20,184,166,.35);outline-offset:1px}
+.mq-inbox{background:#eef1f4;border:1px solid #c3ced6;border-radius:14px;padding:0;overflow:hidden;box-shadow:0 14px 30px rgba(0,0,0,.35)}
+.mq-inbox-head{display:flex;align-items:center;gap:6px;background:#dde5ea;padding:9px 14px;border-bottom:1px solid #c3ced6}
+.mq-dot{width:11px;height:11px;border-radius:50%;display:inline-block;flex:none}
+.mq-inbox-title{margin-left:8px;color:#546e7a;font-size:.82rem;font-weight:700;letter-spacing:.03em}
 </style>
 <div id="pwaBar"><div class="t">📲 Get the <b>Gearqo</b> app — Completely Free, no Play Store needed<span style="display:block;margin-top:3px;font-size:12.5px;line-height:1.45;color:#b9bfc9">100% free. It only adds this website as an app on your phone — nothing else will be installed. No sign-up, remove anytime.</span></div><button class="go" id="pwaGo">Install</button><button class="x" id="pwaX" aria-label="Close">✕</button></div>
 <button id="pwaPill">📲 Get the app</button>
