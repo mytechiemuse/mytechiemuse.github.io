@@ -8793,7 +8793,7 @@ function textDiff(a, b, opts) {
     var htmlBtn = btn('Copy HTML code', copyHtml); htmlBtn.classList.add('mq-ghost');
     var dlBtn = btn('Download HTML file', downloadHtml); dlBtn.classList.add('mq-ghost');
     actions.appendChild(copyBtn); actions.appendChild(htmlBtn); actions.appendChild(dlBtn);
-    var pFinish = panel('6 · Finish', [
+    var pFinish = panel('Get your signature', [
       h('p', { 'class': 'mq-note' }, 'Your signature is ready — it has been building live in the preview as you typed. Copy it and paste it into your email app; the steps for Gmail and Outlook are just below the tool. You can go back to any step and change anything.'),
       actions
     ]);
