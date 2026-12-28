@@ -7940,6 +7940,249 @@ function textDiff(a, b, opts) {
     compare();
   }
 
+  function tEmailSignature(box) {
+    function esc(s) {
+      return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+    function url(u) {
+      u = String(u || '').trim();
+      if (!u) return '';
+      if (!/^(https?:\/\/|mailto:|tel:)/i.test(u)) u = 'https://' + u;
+      return u;
+    }
+    function waUrl(u) {
+      u = String(u || '').trim();
+      if (!u) return '';
+      if (/^\+?[\d\s()\-]+$/.test(u) && u.replace(/\D/g, '').length >= 7) return 'https://wa.me/' + u.replace(/\D/g, '');
+      return url(u);
+    }
+    function telHref(p) { return String(p || '').replace(/[\s()\-]/g, ''); }
+    function webLabel(w) { return String(w || '').replace(/^https?:\/\//i, '').replace(/\/$/, ''); }
+    var photoFile = '';
+    var nameI = txt({ placeholder: 'e.g. Aisha Khan', autocomplete: 'name' });
+    var titleI = txt({ placeholder: 'e.g. Sales Manager' });
+    var compI = txt({ placeholder: 'e.g. Sunrise Traders' });
+    var emailI = txt({ placeholder: 'you@example.com', autocomplete: 'email' }); emailI.type = 'email';
+    var phoneI = txt({ placeholder: '+971 50 123 4567', autocomplete: 'tel' }); phoneI.type = 'tel';
+    var webI = txt({ placeholder: 'example.com' });
+    var addrI = txt({ placeholder: 'Office 12, Industrial Area 6' });
+    var fileI = h('input', { type: 'file', accept: 'image/*' });
+    var photoUrlI = txt({ placeholder: 'https://example.com/logo.png' });
+    var socNames = ['LinkedIn', 'X', 'Instagram', 'YouTube', 'Facebook', 'WhatsApp'];
+    var socKeys = ['linkedin', 'x', 'instagram', 'youtube', 'facebook', 'whatsapp'];
+    var socI = {};
+    socKeys.forEach(function (k) { socI[k] = txt({ placeholder: k === 'whatsapp' ? 'WhatsApp number or link' : 'Profile link' }); });
+    var colorI = h('input', { type: 'color', value: '#0b5cad' });
+    var swRow = h('div');
+    ['#0b5cad', '#0e7c61', '#7c3aed', '#c0392b', '#b8860b', '#222222'].forEach(function (c) {
+      var b = h('button', { type: 'button', 'aria-label': 'Accent colour ' + c });
+      b.style.cssText = 'width:34px;height:34px;border-radius:50%;border:2px solid rgba(255,255,255,.25);margin:6px 8px 0 0;padding:0;cursor:pointer;background:' + c;
+      b.addEventListener('click', function () { colorI.value = c; upd(); });
+      swRow.appendChild(b);
+    });
+    var tplSel = h('select');
+    [['classic', 'Classic — photo left, details right'], ['modern', 'Modern — colour bar on top'], ['compact', 'Compact — text only, no photo'], ['bold', 'Bold — big name on a colour block']].forEach(function (o) { tplSel.appendChild(h('option', { value: o[0] }, o[1])); });
+    var msg = h('p', { 'aria-live': 'polite' }); msg.style.minHeight = '1.2em';
+    var prev = h('div', { 'class': 'res' });
+    prev.style.cssText = 'background:#ffffff;color:#222222;padding:20px;overflow:auto';
+    function data() {
+      var d = {
+        name: nameI.value.trim(), title: titleI.value.trim(), company: compI.value.trim(),
+        email: emailI.value.trim(), phone: phoneI.value.trim(), website: webI.value.trim(),
+        address: addrI.value.trim(), photo: photoUrlI.value.trim() || photoFile,
+        color: colorI.value || '#0b5cad', tpl: tplSel.value, socials: []
+      };
+      socKeys.forEach(function (k, i) {
+        var v = socI[k].value.trim();
+        if (v) d.socials.push({ name: socNames[i], href: k === 'whatsapp' ? waUrl(v) : url(v) });
+      });
+      return d;
+    }
+    function lines(d, linkColor) {
+      var L = [];
+      if (d.email) L.push('<span style="color:#888888;">E:</span> <a href="mailto:' + esc(d.email) + '" style="color:' + linkColor + ';text-decoration:none;">' + esc(d.email) + '</a>');
+      if (d.phone) L.push('<span style="color:#888888;">P:</span> <a href="tel:' + esc(telHref(d.phone)) + '" style="color:' + linkColor + ';text-decoration:none;">' + esc(d.phone) + '</a>');
+      if (d.website) L.push('<span style="color:#888888;">W:</span> <a href="' + esc(url(d.website)) + '" style="color:' + linkColor + ';text-decoration:none;">' + esc(webLabel(d.website)) + '</a>');
+      if (d.address) L.push(esc(d.address));
+      return L.join('<br>');
+    }
+    function socialPills(d, bg, fg) {
+      if (!d.socials.length) return '';
+      var out = '<div style="padding-top:10px;">';
+      d.socials.forEach(function (s) {
+        out += '<a href="' + esc(s.href) + '" style="display:inline-block;background:' + bg + ';color:' + fg + ';text-decoration:none;font-family:Arial,Helvetica,sans-serif;font-size:11px;font-weight:bold;padding:4px 10px;border-radius:10px;margin:0 4px 4px 0;">' + esc(s.name) + '</a>';
+      });
+      return out + '</div>';
+    }
+    function sigClassic(d) {
+      var img = d.photo ? '<td valign="top" style="padding-right:16px;"><img src="' + esc(d.photo) + '" width="100" alt="" style="display:block;border-radius:50%;"></td>' : '';
+      var bl = d.photo ? 'border-left:3px solid ' + d.color + ';padding-left:16px;' : '';
+      return '<table cellpadding="0" cellspacing="0" border="0" role="presentation" style="font-family:Arial,Helvetica,sans-serif;color:#222222;">'
+        + '<tr>' + img + '<td valign="top" style="' + bl + '">'
+        + '<div style="font-size:18px;font-weight:bold;color:#111111;">' + esc(d.name || 'Your Name') + '</div>'
+        + (d.title ? '<div style="font-size:13px;font-weight:bold;color:' + d.color + ';">' + esc(d.title) + '</div>' : '')
+        + (d.company ? '<div style="font-size:13px;color:#555555;">' + esc(d.company) + '</div>' : '')
+        + '<div style="font-size:12.5px;line-height:1.75;padding-top:6px;">' + lines(d, d.color) + '</div>'
+        + socialPills(d, d.color, '#ffffff')
+        + '</td></tr></table>';
+    }
+    function sigModern(d) {
+      var img = d.photo ? '<td valign="top" style="padding:12px 0 0 16px;"><img src="' + esc(d.photo) + '" width="80" alt="" style="display:block;border-radius:12px;"></td>' : '';
+      return '<table cellpadding="0" cellspacing="0" border="0" role="presentation" style="font-family:Arial,Helvetica,sans-serif;color:#222222;">'
+        + '<tr><td colspan="2" style="background:' + d.color + ';height:6px;font-size:0;line-height:0;">&nbsp;</td></tr>'
+        + '<tr><td valign="top" style="padding-top:12px;">'
+        + '<div style="font-size:17px;font-weight:bold;color:#111111;">' + esc(d.name || 'Your Name') + '</div>'
+        + ((d.title || d.company) ? '<div style="font-size:13px;color:#555555;">' + esc([d.title, d.company].filter(Boolean).join(' · ')) + '</div>' : '')
+        + '<div style="font-size:12.5px;line-height:1.75;padding-top:6px;">' + lines(d, d.color) + '</div>'
+        + socialPills(d, d.color, '#ffffff')
+        + '</td>' + img + '</tr></table>';
+    }
+    function sigCompact(d) {
+      var bits = [];
+      if (d.email) bits.push('<a href="mailto:' + esc(d.email) + '" style="color:' + d.color + ';text-decoration:none;">' + esc(d.email) + '</a>');
+      if (d.phone) bits.push('<a href="tel:' + esc(telHref(d.phone)) + '" style="color:' + d.color + ';text-decoration:none;">' + esc(d.phone) + '</a>');
+      if (d.website) bits.push('<a href="' + esc(url(d.website)) + '" style="color:' + d.color + ';text-decoration:none;">' + esc(webLabel(d.website)) + '</a>');
+      var soc = '';
+      if (d.socials.length) {
+        soc = '<div style="padding-top:6px;font-size:12px;">' + d.socials.map(function (s) {
+          return '<a href="' + esc(s.href) + '" style="color:' + d.color + ';text-decoration:none;font-weight:bold;">' + esc(s.name) + '</a>';
+        }).join(' <span style="color:#999999;">|</span> ') + '</div>';
+      }
+      return '<table cellpadding="0" cellspacing="0" border="0" role="presentation" style="font-family:Arial,Helvetica,sans-serif;color:#222222;"><tr><td>'
+        + '<div style="font-size:14px;"><span style="font-weight:bold;color:#111111;">' + esc(d.name || 'Your Name') + '</span>'
+        + ((d.title || d.company) ? ' <span style="color:' + d.color + ';font-weight:bold;">|</span> <span style="color:#555555;">' + esc([d.title, d.company].filter(Boolean).join(', ')) + '</span>' : '')
+        + '</div>'
+        + (bits.length ? '<div style="font-size:12.5px;padding-top:3px;">' + bits.join(' <span style="color:#999999;">·</span> ') + '</div>' : '')
+        + (d.address ? '<div style="font-size:12.5px;color:#555555;padding-top:2px;">' + esc(d.address) + '</div>' : '')
+        + soc
+        + '</td></tr></table>';
+    }
+    function sigBold(d) {
+      var img = d.photo ? '<td valign="middle" style="padding-right:16px;"><img src="' + esc(d.photo) + '" width="84" alt="" style="display:block;border-radius:50%;border:2px solid #ffffff;"></td>' : '';
+      var L = [];
+      if (d.email) L.push('<a href="mailto:' + esc(d.email) + '" style="color:#ffffff;text-decoration:none;">' + esc(d.email) + '</a>');
+      if (d.phone) L.push('<a href="tel:' + esc(telHref(d.phone)) + '" style="color:#ffffff;text-decoration:none;">' + esc(d.phone) + '</a>');
+      if (d.website) L.push('<a href="' + esc(url(d.website)) + '" style="color:#ffffff;text-decoration:none;">' + esc(webLabel(d.website)) + '</a>');
+      if (d.address) L.push(esc(d.address));
+      return '<table cellpadding="0" cellspacing="0" border="0" role="presentation" style="font-family:Arial,Helvetica,sans-serif;"><tr><td style="background:' + d.color + ';border-radius:10px;padding:18px 20px;">'
+        + '<table cellpadding="0" cellspacing="0" border="0" role="presentation"><tr>' + img + '<td valign="middle">'
+        + '<div style="font-size:20px;font-weight:bold;color:#ffffff;">' + esc(d.name || 'Your Name') + '</div>'
+        + ((d.title || d.company) ? '<div style="font-size:13px;color:#ffffff;">' + esc([d.title, d.company].filter(Boolean).join(' · ')) + '</div>' : '')
+        + (L.length ? '<div style="font-size:12.5px;line-height:1.7;padding-top:6px;color:#ffffff;">' + L.join('<br>') + '</div>' : '')
+        + socialPills(d, '#ffffff', d.color)
+        + '</td></tr></table></td></tr></table>';
+    }
+    function buildSig(d) {
+      if (d.tpl === 'modern') return sigModern(d);
+      if (d.tpl === 'compact') return sigCompact(d);
+      if (d.tpl === 'bold') return sigBold(d);
+      return sigClassic(d);
+    }
+    function buildText(d) {
+      var L = [d.name || 'Your Name'];
+      if (d.title || d.company) L.push([d.title, d.company].filter(Boolean).join(', '));
+      if (d.email) L.push('E: ' + d.email);
+      if (d.phone) L.push('P: ' + d.phone);
+      if (d.website) L.push('W: ' + d.website);
+      if (d.address) L.push(d.address);
+      d.socials.forEach(function (s) { L.push(s.name + ': ' + s.href); });
+      return L.join('\n');
+    }
+    function say(t) { msg.textContent = t; }
+    function upd() { prev.innerHTML = buildSig(data()); }
+    function copyTextFallback(text, okMsg) {
+      var ta = h('textarea'); ta.value = text; ta.style.cssText = 'position:fixed;left:-9999px;top:0;';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); say(okMsg); } catch (e) { say('Copy failed — your browser blocked it.'); }
+      ta.remove();
+    }
+    function copySig() {
+      var d = data(), html = buildSig(d), text = buildText(d);
+      function fallback() {
+        var div = h('div', { contenteditable: 'true' });
+        div.innerHTML = html;
+        div.style.cssText = 'position:fixed;left:-9999px;top:0;background:#ffffff;color:#222222;';
+        document.body.appendChild(div);
+        var range = document.createRange(); range.selectNodeContents(div);
+        var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+        try { document.execCommand('copy'); say('Signature copied — now paste it into your email app (steps below).'); }
+        catch (e) { say('Copy failed — use “Copy HTML code” instead.'); }
+        sel.removeAllRanges(); div.remove();
+      }
+      if (navigator.clipboard && window.ClipboardItem) {
+        try {
+          var item = new ClipboardItem({
+            'text/html': new Blob([html], { type: 'text/html' }),
+            'text/plain': new Blob([text], { type: 'text/plain' })
+          });
+          navigator.clipboard.write([item]).then(function () { say('Signature copied — now paste it into your email app (steps below).'); }, fallback);
+        } catch (e) { fallback(); }
+      } else fallback();
+    }
+    function copyHtml() {
+      var html = buildSig(data());
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(html).then(function () { say('HTML code copied.'); }, function () { copyTextFallback(html, 'HTML code copied.'); });
+      } else copyTextFallback(html, 'HTML code copied.');
+    }
+    function downloadHtml() {
+      var doc = '<!doctype html>\n<html><head><meta charset="utf-8"><title>Email Signature</title></head><body>\n' + buildSig(data()) + '\n</body></html>';
+      var u = URL.createObjectURL(new Blob([doc], { type: 'text/html' }));
+      download(u, 'email-signature.html');
+      setTimeout(function () { URL.revokeObjectURL(u); }, 4000);
+      say('Signature file downloaded.');
+    }
+    fileI.addEventListener('change', function () {
+      var f = fileI.files && fileI.files[0];
+      if (!f) return;
+      var rd = new FileReader();
+      rd.onload = function () {
+        var img = new Image();
+        img.onload = function () {
+          var max = 200, w = img.width || 1, hh = img.height || 1;
+          var sc = Math.min(1, max / Math.max(w, hh));
+          var c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(w * sc)); c.height = Math.max(1, Math.round(hh * sc));
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          photoFile = c.toDataURL(f.type === 'image/png' ? 'image/png' : 'image/jpeg', 0.92);
+          photoUrlI.value = '';
+          upd();
+        };
+        img.src = rd.result;
+      };
+      rd.readAsDataURL(f);
+    });
+    [nameI, titleI, compI, emailI, phoneI, webI, addrI, photoUrlI].forEach(function (i) { i.addEventListener('input', upd); });
+    socKeys.forEach(function (k) { socI[k].addEventListener('input', upd); });
+    colorI.addEventListener('input', upd);
+    tplSel.addEventListener('change', upd);
+    var row = h('div');
+    row.appendChild(btn('Copy signature', copySig));
+    row.appendChild(btn('Copy HTML code', copyHtml));
+    row.appendChild(btn('Download HTML file', downloadHtml));
+    box.appendChild(field('Full name', nameI));
+    box.appendChild(field('Job title', titleI));
+    box.appendChild(field('Company', compI));
+    box.appendChild(field('Email', emailI));
+    box.appendChild(field('Phone', phoneI));
+    box.appendChild(field('Website', webI));
+    box.appendChild(field('Address (optional)', addrI));
+    box.appendChild(h('p', null, 'Photo or logo (optional)'));
+    box.appendChild(field('Choose from your device', fileI));
+    box.appendChild(field('…or paste an image link (URL)', photoUrlI));
+    box.appendChild(h('p', null, 'Social links (optional)'));
+    socKeys.forEach(function (k, i) { box.appendChild(field(socNames[i], socI[k])); });
+    box.appendChild(field('Accent colour', colorI));
+    box.appendChild(swRow);
+    box.appendChild(field('Template', tplSel));
+    box.appendChild(row);
+    box.appendChild(msg);
+    box.appendChild(h('p', null, 'Private by design: your details and photo are processed inside your browser — nothing is uploaded or stored.'));
+    box.appendChild(h('p', null, 'Live preview'));
+    box.appendChild(prev);
+    upd();
+  }
+
   var BUILDERS = {
     'word-counter': tWordCounter, 'character-counter': tCharCounter, 'text-case-converter': tCase, 'text-compare': tTextCompare,
     'text-reverser': tReverse, 'remove-duplicate-lines': tDedupe, 'lorem-ipsum-generator': tLorem,
@@ -7966,7 +8209,8 @@ function textDiff(a, b, opts) {
     'image-upscaler': tImageUpscaler, 'video-enhancer': tVideoEnhancer, 'status-photo-maker': tStatusMaker,
     'recipe-scaler': tRecipeScaler, 'cooking-converter': tCookingConverter, 'household-budget-planner': tBudgetPlanner, 'daily-expense-tracker': tDailyExpenses, 'grocery-list-maker': tGroceryList, 'electricity-bill-estimator': tElecBill, 'chit-fund-calculator': tChitFund, 'moi-gift-record': tMoiRecord, 'school-fee-reminder': tSchoolFees, 'lpg-tracker': tLpgTracker,
     'bill-splitter': tBillSplitter, 'fuel-cost-calculator': tFuelCost, 'land-area-converter': tLandConverter, 'rent-affordability-calculator': tRentAffordability, 'electricity-cost-calculator': tElecCost, 'marks-percentage-calculator': tMarks, 'attendance-calculator': tAttendance, 'freelance-rate-calculator': tFreelanceRate,
-    'pdf-toolkit': tPdfToolkit, 'spreadsheet': tSpreadsheet, 'document-writer': tDocWriter
+    'pdf-toolkit': tPdfToolkit, 'spreadsheet': tSpreadsheet, 'document-writer': tDocWriter,
+    'email-signature-generator': tEmailSignature
   };
   function init() {
     var box = document.getElementById('tool');
