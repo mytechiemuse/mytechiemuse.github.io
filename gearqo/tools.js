@@ -9006,6 +9006,274 @@ function textDiff(a, b, opts) {
     upd();
   }
 
+
+  /* ---------- Bill Scanner to Excel (OCR runs locally via Tesseract.js) ---------- */
+  function billParseAmount(s) {
+    if (s == null) return null;
+    var m = String(s).replace(/,/g, '').match(/-?\d+(?:\.\d+)?/);
+    if (!m) return null;
+    var v = parseFloat(m[0]);
+    return isNaN(v) ? null : v;
+  }
+  function billParse(text) {
+    var lines = String(text || '').split(/\r?\n/);
+    var used = {};           // line indexes consumed by header/total detection
+    var shop = '', date = '', billNo = '', total = null, subTotal = null;
+    var i, line, m;
+    function lastAmount(l) {
+      var toks = l.match(/-?\d[\d,]*(?:\.\d+)?/g);
+      return toks ? billParseAmount(toks[toks.length - 1]) : null;
+    }
+    // date (first date-shaped string anywhere)
+    for (i = 0; i < lines.length && !date; i++) {
+      m = lines[i].match(/\b(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})\b/) ||
+          lines[i].match(/\b(\d{1,2})[ -](Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[ -](\d{2,4})\b/i);
+      if (m) { date = m[0].replace(/\s+/g, ' '); used[i] = 1; }
+    }
+    // bill / invoice number (token after the keyword must contain a digit)
+    for (i = 0; i < lines.length && !billNo; i++) {
+      m = lines[i].match(/\b(?:bill|invoice|inv|receipt|order|ref)\s*(?:no\.?|num|#)?\s*[:#]?\s*([A-Za-z0-9][A-Za-z0-9\-\/]{1,19})/i);
+      if (m && /\d/.test(m[1]) && !/^\d{1,2}[\/\-.]\d{1,2}/.test(m[1])) { billNo = m[1]; used[i] = 1; }
+    }
+    // totals: grand total wins, then total / net / payable, then subtotal
+    for (i = 0; i < lines.length; i++) {
+      line = lines[i];
+      if (/grand\s*total/i.test(line)) { var g = lastAmount(line); if (g != null) { total = g; used[i] = 1; } }
+      else if (/sub\s*-?\s*total/i.test(line)) { var st = lastAmount(line); if (st != null) { subTotal = st; used[i] = 1; } }
+      else if (/\b(total|net\s*amount|amount\s*payable|bill\s*amount|payable)\b/i.test(line) && !/qty/i.test(line)) {
+        var t = lastAmount(line); if (t != null) { total = t; used[i] = 1; }
+      }
+    }
+    if (total == null) total = subTotal;
+    // shop name: first solid text line near the top that is not a form label
+    for (i = 0; i < lines.length && i < 6; i++) {
+      line = lines[i].trim();
+      if (line.replace(/[^A-Za-z]/g, '').length < 3) continue;
+      if (/^(tax\s*invoice|cash\s*bill|invoice|bill|receipt|estimate|quotation|memo)$/i.test(line)) continue;
+      if (/\d{1,2}[\/\-.]\d{1,2}[\/\-.]/.test(line)) continue;
+      shop = line.replace(/\s+/g, ' ');
+      used[i] = 1;
+      break;
+    }
+    function isJunk(l) {
+      if (!/[A-Za-z]/.test(l)) return true;                                   // numbers / rules only
+      if (/\b\d{7,}\b/.test(l)) return true;                                  // phone / PIN runs
+      if (/thank|visit again|welcome|powered by|gstin|fssai|licen[cs]e\s*no|www\.|https?:/i.test(l)) return true;
+      if (/(cgst|sgst|igst|vat|gst|cess)\b/i.test(l) && /%/.test(l)) return true;
+      if (/^(cgst|sgst|igst|vat|gst|tax|discount|round\s*off|cash\b|change\b|tendered|balance|amount\s*paid|date\b|time\b)/i.test(l)) return true;
+      if (/(item|description)/i.test(l) && /(qty|amount|rate)/i.test(l)) return true;  // column header row
+      return false;
+    }
+    function parseItemLine(l) {
+      var toks = [], re = /-?\d[\d,]*(?:\.\d+)?/g, mm;
+      while ((mm = re.exec(l)) !== null) toks.push({ v: billParseAmount(mm[0]), at: mm.index, end: mm.index + mm[0].length, dec: /\./.test(mm[0]) });
+      if (!toks.length) return null;
+      var amtTok = toks[toks.length - 1];
+      if (!amtTok.dec && amtTok.v >= 10000) return null;                      // bare big number = phone/PIN, not a price
+      var qty = '', rate = '', descEnd = amtTok.at;
+      var prev = toks.slice(0, -1);
+      function spacesOnly(a, b) { return /^[\s]*$/.test(l.slice(a, b)); }
+      if (prev.length >= 2) {
+        var q = prev[prev.length - 2], r = prev[prev.length - 1];
+        if (q.v != null && r.v != null && spacesOnly(r.end, amtTok.at) && spacesOnly(q.end, r.at) && Math.abs(q.v * r.v - amtTok.v) <= Math.max(1, amtTok.v * 0.02)) {
+          qty = String(q.v); rate = String(r.v); descEnd = q.at;
+        }
+      }
+      if (qty === '' && prev.length >= 1) {
+        var p = prev[prev.length - 1];
+        // a number glued to a unit (500ml, 5kg, 12pcs) is a size, not a quantity
+        if (p.v != null && p.v === Math.floor(p.v) && p.v >= 1 && p.v <= 999 && p.at > 0 && spacesOnly(p.end, amtTok.at) && !/[A-Za-z]/.test(l.charAt(p.end))) {
+          qty = String(p.v); rate = String(Math.round(amtTok.v / p.v * 100) / 100); descEnd = p.at;
+        }
+      }
+      var desc = l.slice(0, descEnd).replace(/[\s*xX@=\-:]+$/, '').replace(/\s+/g, ' ').trim();
+      if (!/[A-Za-z]/.test(desc)) return null;
+      return { desc: desc, qty: qty, rate: rate, amount: String(amtTok.v) };
+    }
+    var items = [];
+    for (i = 0; i < lines.length; i++) {
+      if (used[i]) continue;
+      line = lines[i].trim();
+      if (line.length < 2 || isJunk(line)) continue;
+      var it = parseItemLine(line);
+      if (it) { items.push(it); continue; }
+      // could not structure it — keep as a description-only row the user can fix,
+      // unless it looks like an address line (no price read on it)
+      if (!/\d/.test(line) || !/(road|street|nagar|colony|opp\.?|near|dist\.?|city|state)/i.test(line)) {
+        if (line.replace(/[^A-Za-z]/g, '').length >= 3 && line.length <= 70) items.push({ desc: line.replace(/\s+/g, ' '), qty: '', rate: '', amount: '' });
+      }
+    }
+    return { shop: shop, date: date, billNo: billNo, total: total, items: items };
+  }
+  function tBillScanner(box) {
+    var out = res(box);
+    var file = h('input', { type: 'file', accept: 'image/*', capture: 'environment' });
+    box.appendChild(field('Photo of the bill or receipt', file));
+    var note = h('p', { style: 'color:#9aa7ba;font-size:.92rem;margin:8px 0 0' },
+      'Your photo is read right here in your browser — it is never uploaded anywhere. OCR can misread a digit, so check the table before you download.');
+    box.appendChild(note);
+    var preview = h('img', { alt: 'Your bill photo', style: 'max-width:100%;border-radius:12px;display:none;margin-top:12px' });
+    box.appendChild(preview);
+    var progWrap = h('div', { style: 'display:none;margin-top:14px' });
+    var progTxt = h('p', { style: 'margin:0 0 6px;color:#cfe0ff' }, 'Starting…');
+    var progBar = h('progress', { max: '100', value: '0', style: 'width:100%;height:18px' });
+    progWrap.appendChild(progTxt); progWrap.appendChild(progBar);
+    box.appendChild(progWrap);
+    var result = h('div', { style: 'display:none;margin-top:16px' });
+    box.appendChild(result);
+    var fShop = txt({}), fDate = txt({}), fBill = txt({}), fTotal = txt({});
+    var head = h('div', { style: 'display:grid;grid-template-columns:1fr 1fr;gap:10px' });
+    head.appendChild(field('Shop / business name', fShop));
+    head.appendChild(field('Bill date', fDate));
+    head.appendChild(field('Bill no.', fBill));
+    head.appendChild(field('Total on the bill', fTotal));
+    result.appendChild(head);
+    var tblWrap = h('div', { style: 'overflow-x:auto;margin-top:14px' });
+    var table = h('table', { style: 'border-collapse:collapse;width:100%;min-width:520px' });
+    var thead = h('thead'), htr = h('tr');
+    [['Description', ''], ['Qty', 'width:64px'], ['Rate', 'width:96px'], ['Amount', 'width:110px'], ['', 'width:40px']].forEach(function (c) {
+      htr.appendChild(h('th', { style: 'text-align:left;padding:6px;border:1px solid #22304f;background:#0b1120;color:#9aa7ba;font-size:.82rem;' + c[1] }, c[0]));
+    });
+    thead.appendChild(htr); table.appendChild(thead);
+    var tbody = h('tbody'); table.appendChild(tbody);
+    tblWrap.appendChild(table); result.appendChild(tblWrap);
+    var sumLine = h('p', { style: 'margin:10px 0 0;font-weight:700;color:#f5edd8' }, '');
+    result.appendChild(sumLine);
+    var btnRow = h('div');
+    btnRow.appendChild(btn('＋ Add row', function () { addRow({ desc: '', qty: '', rate: '', amount: '' }); updSum(); }));
+    btnRow.appendChild(btn('Download Excel (.xlsx)', dlXlsx));
+    btnRow.appendChild(btn('Download CSV', dlCsv));
+    btnRow.appendChild(btn('Scan another bill', function () { result.style.display = 'none'; preview.style.display = 'none'; file.value = ''; out.textContent = 'Choose a photo of the next bill.'; }));
+    result.appendChild(btnRow);
+    var rawWrap = h('details', { style: 'margin-top:12px' });
+    var rawSum = h('summary', { style: 'cursor:pointer;color:#9aa7ba' }, 'Text read from the photo (raw)');
+    var rawTxt = h('pre', { style: 'white-space:pre-wrap;font-size:.85rem;color:#c8d2e4;background:#0b1120;border:1px solid #22304f;border-radius:10px;padding:12px;max-height:260px;overflow:auto' }, '');
+    rawWrap.appendChild(rawSum); rawWrap.appendChild(rawTxt);
+    result.appendChild(rawWrap);
+    function cellInput(val) {
+      var i = txt({ value: val == null ? '' : String(val), style: 'width:100%;box-sizing:border-box;background:transparent;border:0;color:#eef2ff;padding:7px 8px;font-size:.92rem' });
+      i.addEventListener('input', updSum);
+      return i;
+    }
+    function addRow(it) {
+      var tr = h('tr');
+      var d = cellInput(it.desc), q = cellInput(it.qty), r = cellInput(it.rate), a = cellInput(it.amount);
+      [d, q, r, a].forEach(function (inp) {
+        var td = h('td', { style: 'border:1px solid #22304f;padding:0' }); td.appendChild(inp); tr.appendChild(td);
+      });
+      var tdX = h('td', { style: 'border:1px solid #22304f;text-align:center' });
+      var del = h('button', { type: 'button', 'class': 'btn', style: 'margin:0;padding:4px 9px', title: 'Remove this row' }, '✕');
+      del.addEventListener('click', function () { tr.remove(); updSum(); });
+      tdX.appendChild(del); tr.appendChild(tdX);
+      tr._vals = function () { return { desc: d.value.trim(), qty: q.value.trim(), rate: r.value.trim(), amount: a.value.trim() }; };
+      tbody.appendChild(tr);
+      return tr;
+    }
+    function rowsData() {
+      var rows = [];
+      for (var i = 0; i < tbody.children.length; i++) { var v = tbody.children[i]._vals(); if (v.desc || v.qty || v.rate || v.amount) rows.push(v); }
+      return rows;
+    }
+    function sumAmounts() {
+      var s = 0, any = false;
+      rowsData().forEach(function (r) { var v = billParseAmount(r.amount); if (v != null) { s += v; any = true; } });
+      return any ? Math.round(s * 100) / 100 : null;
+    }
+    function updSum() {
+      var s = sumAmounts(), t = billParseAmount(fTotal.value);
+      if (s == null) { sumLine.textContent = tbody.children.length ? 'Add the amounts to see the items total.' : ''; return; }
+      sumLine.textContent = 'Items total: ' + s.toFixed(2) + (t != null ? '  ·  Bill total: ' + t.toFixed(2) + (Math.abs(s - t) > 0.51 ? '  — they differ, so check the rows: OCR can misread a digit.' : '  ✓ matches the bill.') : '');
+    }
+    fTotal.addEventListener('input', updSum);
+    function aoa() {
+      var rows = [['Shop / Business', fShop.value.trim()], ['Bill Date', fDate.value.trim()], ['Bill No.', fBill.value.trim()], ['Total on Bill', billParseAmount(fTotal.value) != null ? billParseAmount(fTotal.value) : fTotal.value.trim()], [],
+        ['Description', 'Qty', 'Rate', 'Amount']];
+      rowsData().forEach(function (r) {
+        rows.push([r.desc, billParseAmount(r.qty) != null ? billParseAmount(r.qty) : r.qty, billParseAmount(r.rate) != null ? billParseAmount(r.rate) : r.rate, billParseAmount(r.amount) != null ? billParseAmount(r.amount) : r.amount]);
+      });
+      var s = sumAmounts();
+      if (s != null) rows.push(['TOTAL (sum of items)', '', '', s]);
+      return rows;
+    }
+    function fname(ext) { return 'bill-scan-' + new Date().toISOString().slice(0, 10) + '.' + ext; }
+    function saveBlob(blob, name) {
+      var a = h('a', { href: URL.createObjectURL(blob), download: name }); a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+    }
+    function dlXlsx() {
+      if (!rowsData().length) { out.textContent = 'There are no rows to download yet — scan a bill or add a row first.'; return; }
+      if (!window.XLSX) { out.textContent = 'The Excel library could not be loaded. Please check your internet connection and reload this page, then try again.'; return; }
+      var ws = window.XLSX.utils.aoa_to_sheet(aoa());
+      var wb = window.XLSX.utils.book_new();
+      window.XLSX.utils.book_append_sheet(wb, ws, 'Bill');
+      window.XLSX.writeFile(wb, fname('xlsx'));
+      out.textContent = 'Excel file downloaded: ' + fname('xlsx');
+    }
+    function dlCsv() {
+      if (!rowsData().length) { out.textContent = 'There are no rows to download yet — scan a bill or add a row first.'; return; }
+      var csv = aoa().map(function (r) {
+        return r.map(function (c) { c = c == null ? '' : String(c); return /[",\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(',');
+      }).join('\r\n');
+      saveBlob(new Blob(['\ufeff' + csv], { type: 'text/csv' }), fname('csv'));
+      out.textContent = 'CSV file downloaded: ' + fname('csv');
+    }
+    function setProg(pct, msg) { progWrap.style.display = 'block'; progBar.value = String(Math.max(0, Math.min(100, Math.round(pct)))); progTxt.textContent = msg; }
+    function fail(msg) { progWrap.style.display = 'none'; out.textContent = msg; }
+    file.addEventListener('change', function () {
+      var f = file.files && file.files[0];
+      if (!f) return;
+      result.style.display = 'none';
+      out.textContent = '';
+      var url = URL.createObjectURL(f);
+      preview.src = url; preview.style.display = 'block';
+      var img = new Image();
+      img.onload = function () {
+        var scale = Math.min(1, 2200 / Math.max(img.width, img.height));
+        if (img.width * scale < 1400) scale = Math.min(2, 1400 / Math.max(img.width, 1));
+        var cv = h('canvas'); cv.width = Math.round(img.width * scale); cv.height = Math.round(img.height * scale);
+        var ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0, cv.width, cv.height);
+        try {
+          var id = ctx.getImageData(0, 0, cv.width, cv.height), d = id.data;
+          for (var i = 0; i < d.length; i += 4) {
+            var g = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+            var v = (g - 128) * 1.18 + 128; v = v < 0 ? 0 : v > 255 ? 255 : v;
+            d[i] = d[i + 1] = d[i + 2] = v;
+          }
+          ctx.putImageData(id, 0, 0);
+        } catch (e) { /* preprocessing is best-effort; OCR the photo as-is */ }
+        cv.toBlob(function (blob) { runOcr(blob || f); }, 'image/png');
+      };
+      img.onerror = function () { fail('That file could not be opened as a photo. Please choose a JPG or PNG image of the bill.'); };
+      img.src = url;
+    });
+    function runOcr(blob) {
+      if (!window.Tesseract) { fail('The reading engine could not be loaded. Please check your internet connection and reload this page, then try again.'); return; }
+      setProg(2, 'Loading the reading engine… (first time can take a little while)');
+      window.Tesseract.recognize(blob, 'eng', {
+        logger: function (j) {
+          if (j.status === 'recognizing text') setProg(15 + j.progress * 85, 'Reading the bill… ' + Math.round(j.progress * 100) + '%');
+          else if (/loading|initiali[sz]ing/.test(j.status)) setProg(6, 'Loading the reading engine…');
+        }
+      }).then(function (r) {
+        progWrap.style.display = 'none';
+        var text = (r && r.data && r.data.text) || '';
+        if (!text.trim()) { fail('No text could be read from that photo. Try again with the bill flat, well lit, and filling the frame.'); return; }
+        var p = billParse(text);
+        fShop.value = p.shop; fDate.value = p.date; fBill.value = p.billNo;
+        fTotal.value = p.total != null ? String(p.total) : '';
+        tbody.innerHTML = '';
+        if (p.items.length) p.items.forEach(addRow); else addRow({ desc: '', qty: '', rate: '', amount: '' });
+        rawTxt.textContent = text;
+        result.style.display = 'block';
+        updSum();
+        out.textContent = p.items.length ? 'Done — ' + p.items.length + ' row(s) read from the bill. Check and fix anything, then download your Excel file.' : 'The bill layout could not be made out. Add the rows yourself, or try a clearer photo.';
+      }).catch(function () {
+        fail('Reading that photo failed. Please try again — a flatter, sharper, well-lit photo reads best.');
+      });
+    }
+    out.textContent = 'Take a photo of any bill or receipt and turn it into an Excel sheet — items, quantities and amounts in an editable table.';
+  }
+
   var BUILDERS = {
     'word-counter': tWordCounter, 'character-counter': tCharCounter, 'text-case-converter': tCase, 'text-compare': tTextCompare,
     'text-reverser': tReverse, 'remove-duplicate-lines': tDedupe, 'lorem-ipsum-generator': tLorem,
@@ -9033,7 +9301,7 @@ function textDiff(a, b, opts) {
     'recipe-scaler': tRecipeScaler, 'cooking-converter': tCookingConverter, 'household-budget-planner': tBudgetPlanner, 'daily-expense-tracker': tDailyExpenses, 'grocery-list-maker': tGroceryList, 'electricity-bill-estimator': tElecBill, 'chit-fund-calculator': tChitFund, 'moi-gift-record': tMoiRecord, 'school-fee-reminder': tSchoolFees, 'lpg-tracker': tLpgTracker,
     'bill-splitter': tBillSplitter, 'fuel-cost-calculator': tFuelCost, 'land-area-converter': tLandConverter, 'rent-affordability-calculator': tRentAffordability, 'electricity-cost-calculator': tElecCost, 'marks-percentage-calculator': tMarks, 'attendance-calculator': tAttendance, 'freelance-rate-calculator': tFreelanceRate,
     'pdf-toolkit': tPdfToolkit, 'spreadsheet': tSpreadsheet, 'document-writer': tDocWriter,
-    'email-signature-generator': tEmailSignature
+    'email-signature-generator': tEmailSignature, 'bill-scanner': tBillScanner
   };
   function init() {
     var box = document.getElementById('tool');
