@@ -1,6 +1,6 @@
 {
- "name": "MyTechieMuse",
- "short_name": "MyTechieMuse",
+ "name": "WebTechQo",
+ "short_name": "WebTechQo",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
