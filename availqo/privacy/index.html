@@ -1,92 +1,17 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Privacy Policy — AvailQo</title>
-<meta name="description" content="How AvailQo handles your data: checks run in your browser, no accounts, no sign-up.">
-<link rel="canonical" href="https://mytechiemuse.github.io/availqo/privacy/">
-<meta name="theme-color" content="#0b0f14">
-<link rel="icon" href="../icon.svg" type="image/svg+xml">
-<link rel="manifest" href="../manifest.webmanifest">
-<link rel="stylesheet" href="../style.css">
-<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-568221988675690" crossorigin="anonymous"></script>
+<link rel="canonical" href="https://availqo.com/privacy/">
+<meta name="robots" content="noindex, follow">
+<meta http-equiv="refresh" content="0; url=https://availqo.com/privacy/">
+<script>
+(function(){var p=location.pathname.replace(/^\/?availqo\/?/,'');location.replace('https://availqo.com/'+p+location.search+location.hash);})();
+</script>
 </head>
 <body>
-<header class="site">
-  <div class="wrap hbar">
-    <a class="brand" href="../" aria-label="AvailQo home"><img src="../icon.svg" alt=""><span class="bn">Avail<em>Qo</em></span></a>
-    <div class="clockbox" aria-hidden="true"><div class="ct" id="clockTime">--:--:--</div><div class="cd" id="clockDate">Loading…</div></div>
-    <button class="hbtn" id="refreshBtn" aria-label="Refresh page" title="Refresh">↻</button>
-    <button class="hbtn" id="themeBtn" aria-label="Switch day / night theme" title="Day / night">☾</button>
-    <div class="menuwrap">
-      <button class="hbtn" id="menuBtn" aria-label="Open menu" aria-haspopup="true" aria-expanded="false" title="Menu">☰</button>
-      <nav class="menu" id="menu" aria-label="Site menu">
-        <a href="../">⌂&nbsp; Home</a>
-        <a href="../#how">✔&nbsp; How the checks work</a>
-        <a href="../#faq">?&nbsp; FAQ</a>
-        <a href="https://webtechqo.com" target="_blank" rel="noopener">🌐&nbsp; Create a website — Techqo</a>
-      </nav>
-    </div>
-  </div>
-</header>
-
-<main class="wrap">
-  <div class="doc">
-    <h1>Privacy Policy</h1>
-    <p><em>Last updated: 31 December 2026</em></p>
-    <p>AvailQo is a free name availability checker. It has no accounts, no sign-up and no server of its own that stores your searches.</p>
-    <h2>What happens when you run a check</h2>
-    <ul>
-      <li>Every check runs <strong>in your own browser</strong>, on this page.</li>
-      <li>For a domain check, the name you type is sent <strong>only to the official domain registries</strong> for the extensions you check (.com, .in, .co, .app, .store), using the public RDAP system — because the registry is the only place that knows whether a domain exists. AvailQo itself does not receive, log or store the names you check.</li>
-      <li>The other checks (social profiles, company and trademark databases) are simply links that open on the official sites in a new tab. What you do on those sites is covered by their own privacy policies.</li>
-    </ul>
-    <h2>What we store on your device</h2>
-    <ul>
-      <li>Your day/night theme choice is saved in your browser's local storage so the site remembers it. Nothing else is saved.</li>
-      <li>If you install AvailQo as an app, the site's files are cached on your device so it opens faster and works offline. No personal data is included in that cache.</li>
-    </ul>
-    <h2>Advertising</h2>
-    <p>This site may display advertising served by Google AdSense. Google and its partners may use cookies to serve ads based on your prior visits to this and other websites. You can manage or disable personalised advertising in your Google Ads settings. AvailQo does not sell or share any personal information — it does not collect any in the first place.</p>
-    <h2>Changes</h2>
-    <p>If this policy changes, the updated version will be posted on this page with a new date.</p>
-    <p><a href="../">← Back to AvailQo</a></p>
-  </div>
-</main>
-
-<footer class="site">
-  <div class="wrap">
-    <p><strong>AvailQo</strong> — free name availability checker for brands, movie titles and baby names.</p>
-    <p>© 2026 WebTechQo</p>
-  </div>
-</footer>
-
-<div class="bottombar"><div class="in">
-  <button id="shareBtn" type="button">↗ Share</button>
-  <button id="installBtn" class="primary" type="button">⬇ Install app</button>
-</div></div>
-<div id="toast" role="status"></div>
-<div id="pwaBar" hidden></div><button id="pwaGo" hidden></button><button id="pwaX" hidden></button>
-<script>
-'use strict';
-const $=s=>document.querySelector(s);
-function tickClock(){const n=new Date();$('#clockTime').textContent=n.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit'});$('#clockDate').textContent=n.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'});}
-tickClock();setInterval(tickClock,1000);
-$('#refreshBtn').addEventListener('click',()=>location.reload());
-const themeBtn=$('#themeBtn');
-function paintThemeBtn(){themeBtn.textContent=document.documentElement.getAttribute('data-theme')==='light'?'☀':'☾';}
-try{const saved=localStorage.getItem('availqo-theme');if(saved)document.documentElement.setAttribute('data-theme',saved);}catch(e){}
-paintThemeBtn();
-themeBtn.addEventListener('click',()=>{const next=document.documentElement.getAttribute('data-theme')==='light'?'dark':'light';document.documentElement.setAttribute('data-theme',next);try{localStorage.setItem('availqo-theme',next);}catch(e){}paintThemeBtn();});
-const menu=$('#menu'),menuBtn=$('#menuBtn');
-menuBtn.addEventListener('click',e=>{e.stopPropagation();const open=menu.classList.toggle('open');menuBtn.setAttribute('aria-expanded',open);});
-document.addEventListener('click',e=>{if(!menu.contains(e.target)){menu.classList.remove('open');menuBtn.setAttribute('aria-expanded','false');}});
-let toastTimer=null;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),2600);}
-$('#shareBtn').addEventListener('click',async()=>{if(navigator.share){try{await navigator.share({title:'AvailQo',url:'https://mytechiemuse.github.io/availqo/'});}catch(e){}}else{try{await navigator.clipboard.writeText('https://mytechiemuse.github.io/availqo/');toast('Link copied.');}catch(e){toast('Copy this link: https://mytechiemuse.github.io/availqo/');}}});
-let dp=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();dp=e;});
-$('#installBtn').addEventListener('click',async()=>{if(dp){dp.prompt();try{await dp.userChoice;}catch(e){}dp=null;}else toast('To install: open your browser menu and tap “Add to Home screen”. 100% free. It only adds this website as an app on your phone — nothing else will be installed. No sign-up, remove anytime.');});
-if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('../sw.js').catch(()=>{});});}
-</script>
+<p>AvailQo has moved to <a href="https://availqo.com/privacy/">availqo.com/privacy/</a>. Redirecting…</p>
 </body>
 </html>
