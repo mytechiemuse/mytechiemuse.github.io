@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AvailQo — Is Your Brand Name Free? Free Name Availability Checker</title>
+<meta name="description" content="Check if a business or brand name is free: live domain availability (.com, .in, .ae and more), social handle checks, company name checks and official trademark search links. Free, no sign-up.">
+<link rel="canonical" href="https://mytechiemuse.github.io/availqo/">
+<meta name="robots" content="index, follow">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="AvailQo">
+<meta property="og:title" content="AvailQo — Is Your Brand Name Free?">
+<meta property="og:description" content="Free name availability checker: domains, social handles, company names and trademark search — in one check.">
+<meta property="og:url" content="https://mytechiemuse.github.io/availqo/">
+<meta property="og:image" content="https://mytechiemuse.github.io/availqo/icon.svg">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="AvailQo — Is Your Brand Name Free?">
+<meta name="twitter:description" content="Free name availability checker: domains, social handles, company names and trademark search — in one check.">
+<meta name="theme-color" content="#0b0f14">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"AvailQo","url":"https://mytechiemuse.github.io/availqo/","applicationCategory":"BusinessApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"description":"Free brand and business name availability checker: live domain checks via official registries, social handle checks, company name checks and official trademark database links. Also checks movie titles and baby names."}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Is AvailQo free?","acceptedAnswer":{"@type":"Answer","text":"Yes. AvailQo is completely free and needs no sign-up. Checks run live in your browser."}},{"@type":"Question","name":"How does the domain check work?","acceptedAnswer":{"@type":"Answer","text":"AvailQo asks the official domain registries directly, using the RDAP system — the same source registrars use. If the registry has the domain on record it shows as Taken; if the registry says it does not exist, it shows as Available."}},{"@type":"Question","name":"If a domain is free, is the name legally safe to use?","acceptedAnswer":{"@type":"Answer","text":"Not automatically. A free domain does not clear a trademark. Always run the official trademark searches linked in the results (WIPO, IP India, UAE Ministry of Economy & Tourism, USPTO) and, for a final opinion, consult a trademark attorney or CA."}},{"@type":"Question","name":"Can AvailQo check social media handles for me?","acceptedAnswer":{"@type":"Answer","text":"Social networks do not let outside tools verify handles reliably, so AvailQo gives you a one-tap link to each profile. If the profile opens, the handle is taken; if the network says the page does not exist, the handle is likely free."}},{"@type":"Question","name":"What should I do once I find a free name?","acceptedAnswer":{"@type":"Answer","text":"Register the domain quickly — a free name can be taken by anyone at any time. Then create your website. You can build one free on Techqo."}}]}</script>
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-568221988675690" crossorigin="anonymous"></script>
+<!-- GA4: OWNER STEP — create a GA4 property for AvailQo and paste its measurement ID (format G-XXXXXXXXXX) here, then add the standard gtag snippet. No ID exists yet; do not reuse another site's ID. -->
+</head>
+<body>
+<header class="site">
+  <div class="wrap hbar">
+    <a class="brand" href="./" aria-label="AvailQo home"><img src="icon.svg" alt=""><span class="bn">Avail<em>Qo</em></span></a>
+    <div class="clockbox" aria-hidden="true"><div class="ct" id="clockTime">--:--:--</div><div class="cd" id="clockDate">Loading…</div></div>
+    <button class="hbtn" id="refreshBtn" aria-label="Refresh page" title="Refresh">↻</button>
+    <button class="hbtn" id="themeBtn" aria-label="Switch day / night theme" title="Day / night">☾</button>
+    <select id="langSel" class="langsel" aria-label="Language / भाषा / மொழி / اللغة">
+      <option value="en">English</option>
+      <option value="hi">हिन्दी</option>
+      <option value="ta">தமிழ்</option>
+      <option value="ar">العربية</option>
+      <option value="es">Español</option>
+      <option value="ur">اردو</option>
+    </select>
+    <div class="menuwrap">
+      <button class="hbtn" id="menuBtn" aria-label="Open menu" aria-haspopup="true" aria-expanded="false" title="Menu">☰</button>
+      <nav class="menu" id="menu" aria-label="Site menu">
+        <a href="./">⌂&nbsp; <span data-i18n="menu_home">Home</span></a>
+        <a href="#how">✔&nbsp; <span data-i18n="menu_how">How the checks work</span></a>
+        <a href="#faq">?&nbsp; <span data-i18n="menu_faq">FAQ</span></a>
+        <a href="privacy/">🛡&nbsp; <span data-i18n="menu_privacy">Privacy Policy</span></a>
+        <a href="https://webtechqo.com" target="_blank" rel="noopener">🌐&nbsp; <span data-i18n="menu_techqo">Create a website — Techqo</span></a>
+        <a href="https://mytechiemuse.github.io/" target="_blank" rel="noopener">✦&nbsp; <span data-i18n="menu_more">More free sites</span></a>
+      </nav>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- ================= THE CHECKER (tool first) ================= -->
+  <div class="hero">
+    <h1><span data-i18n="hero_a">Is your name</span> <span class="g" data-i18n="hero_b">free?</span></h1>
+    <p class="sub" data-i18n="hero_sub">One check for a business name, a movie title or a baby name — domains, social handles, existing companies and official trademark searches.</p>
+  </div>
+
+  <div class="checkcard">
+    <div class="tabs" role="tablist" aria-label="What are you checking?">
+      <button class="tab" role="tab" id="tabbtn-business" aria-selected="true" aria-controls="panel-business" data-tab="business">🏢 <span data-i18n="tab_business">Business / Brand</span></button>
+      <button class="tab" role="tab" id="tabbtn-movie" aria-selected="false" aria-controls="panel-movie" data-tab="movie" tabindex="-1">🎬 <span data-i18n="tab_movie">Movie Title</span></button>
+      <button class="tab" role="tab" id="tabbtn-baby" aria-selected="false" aria-controls="panel-baby" data-tab="baby" tabindex="-1">👶 <span data-i18n="tab_baby">Baby Name</span></button>
+      <button class="tab" role="tab" id="tabbtn-username" aria-selected="false" aria-controls="panel-username" data-tab="username" tabindex="-1">＠ <span data-i18n="tab_username">Username</span></button>
+      <button class="tab" role="tab" id="tabbtn-app" aria-selected="false" aria-controls="panel-app" data-tab="app" tabindex="-1">📱 <span data-i18n="tab_app">App Name</span></button>
+      <button class="tab" role="tab" id="tabbtn-book" aria-selected="false" aria-controls="panel-book" data-tab="book" tabindex="-1">📚 <span data-i18n="tab_book">Book Title</span></button>
+      <button class="tab" role="tab" id="tabbtn-band" aria-selected="false" aria-controls="panel-band" data-tab="band" tabindex="-1">🎵 <span data-i18n="tab_band">Band / Artist</span></button>
+      <button class="tab" role="tab" id="tabbtn-pet" aria-selected="false" aria-controls="panel-pet" data-tab="pet" tabindex="-1">🐾 <span data-i18n="tab_pet">Pet &amp; Gaming</span></button>
+    </div>
+
+    <!-- ===== TAB 1 : BUSINESS / BRAND ===== -->
+    <section id="panel-business" role="tabpanel" aria-labelledby="tabbtn-business">
+      <form id="form-business" autocomplete="off">
+        <div class="checkrow">
+          <input id="in-business" type="text" inputmode="text" maxlength="60" placeholder="Type a brand or company name" data-i18n-ph="ph_business" aria-label="Brand or company name">
+          <button class="cbtn" id="btn-business" type="submit" data-i18n="btn_check_name">Check name</button>
+        </div>
+        <p class="hint" data-i18n="hint_business">Checks .com, .in, .co, .app and .store domains live, plus social handles, companies already using the name, and official trademark databases.</p>
+        <div class="err" id="err-business" role="alert"></div>
+      </form>
+      <div id="results-business"></div>
+    </section>
+
+    <!-- ===== TAB 2 : MOVIE TITLE ===== -->
+    <section id="panel-movie" role="tabpanel" aria-labelledby="tabbtn-movie" hidden>
+      <form id="form-movie" autocomplete="off">
+        <div class="checkrow">
+          <input id="in-movie" type="text" inputmode="text" maxlength="80" placeholder="Type a movie title" data-i18n-ph="ph_movie" aria-label="Movie title">
+          <button class="cbtn" id="btn-movie" type="submit" data-i18n="btn_check_title">Check title</button>
+        </div>
+        <p class="hint" data-i18n="hint_movie">Searches IMDb, Wikipedia, YouTube and Google to see whether a film with this — or a very similar — title already exists.</p>
+        <div class="err" id="err-movie" role="alert"></div>
+      </form>
+      <div id="results-movie"></div>
+      <div class="rcard" style="margin-top:16px">
+        <h2 data-i18n="ideas_h">Need a fresh title?</h2>
+        <p class="rsub" data-i18n="ideas_sub">Short, evocative title ideas — Tamil and English flavours. Tap any idea to check it.</p>
+        <div class="ideas" id="ideas-movie"></div>
+      </div>
+    </section>
+
+    <!-- ===== TAB 3 : BABY NAME ===== -->
+    <section id="panel-baby" role="tabpanel" aria-labelledby="tabbtn-baby" hidden>
+      <form id="form-baby" autocomplete="off">
+        <div class="checkrow">
+          <input id="in-baby" type="text" inputmode="text" maxlength="40" placeholder="Type a baby name" data-i18n-ph="ph_baby" aria-label="Baby name">
+          <button class="cbtn" id="btn-baby" type="submit" data-i18n="btn_check_baby">Check name</button>
+        </div>
+        <p class="hint" data-i18n="hint_baby">Look up the name's meaning and origin, and see whether it is rare or common — from established name sources, never invented.</p>
+        <div class="err" id="err-baby" role="alert"></div>
+      </form>
+      <div id="results-baby"></div>
+    </section>
+
+    <!-- ===== TAB 4 : USERNAME ===== -->
+    <section id="panel-username" role="tabpanel" aria-labelledby="tabbtn-username" hidden>
+      <form id="form-username" autocomplete="off">
+        <div class="checkrow">
+          <input id="in-username" type="text" inputmode="text" maxlength="40" placeholder="Type a username" data-i18n-ph="ph_username" aria-label="Username">
+          <button class="cbtn" id="btn-username" type="submit" data-i18n="btn_check_user">Check username</button>
+        </div>
+        <p class="hint" data-i18n="hint_username">One username, checked across Instagram, TikTok, YouTube, X, Twitch and Reddit — tap each profile to confirm.</p>
+        <div class="err" id="err-username" role="alert"></div>
+      </form>
+      <div id="results-username"></div>
+    </section>
+
+    <!-- ===== TAB 5 : APP NAME ===== -->
+    <section id="panel-app" role="tabpanel" aria-labelledby="tabbtn-app" hidden>
+      <form id="form-app" autocomplete="off">
+        <div class="checkrow">
+          <input id="in-app" type="text" inputmode="text" maxlength="60" placeholder="Type an app name" data-i18n-ph="ph_app" aria-label="App name">
+          <button class="cbtn" id="btn-app" type="submit" data-i18n="btn_check_app">Check app name</button>
+        </div>
+        <p class="hint" data-i18n="hint_app">Searches the Google Play Store and Apple App Store for apps already using this exact name.</p>
+        <div class="err" id="err-app" role="alert"></div>
+      </form>
+      <div id="results-app"></div>
+    </section>
+
+    <!-- ===== TAB 6 : BOOK TITLE ===== -->
+    <section id="panel-book" role="tabpanel" aria-labelledby="tabbtn-book" hidden>
+      <form id="form-book" autocomplete="off">
+        <div class="checkrow">
+          <input id="in-book" type="text" inputmode="text" maxlength="90" placeholder="Type a book title" data-i18n-ph="ph_book" aria-label="Book title">
+          <button class="cbtn" id="btn-book" type="submit" data-i18n="btn_check_book">Check title</button>
+        </div>
+        <p class="hint" data-i18n="hint_book">Searches Amazon Books, Google Books and the ISBN database for books already carrying this title.</p>
+        <div class="err" id="err-book" role="alert"></div>
+      </form>
+      <div id="results-book"></div>
+    </section>
+
+    <!-- ===== TAB 7 : BAND / ARTIST ===== -->
+    <section id="panel-band" role="tabpanel" aria-labelledby="tabbtn-band" hidden>
+      <form id="form-band" autocomplete="off">
+        <div class="checkrow">
+          <input id="in-band" type="text" inputmode="text" maxlength="60" placeholder="Type a band or artist name" data-i18n-ph="ph_band" aria-label="Band or artist name">
+          <button class="cbtn" id="btn-band" type="submit" data-i18n="btn_check_band">Check name</button>
+        </div>
+        <p class="hint" data-i18n="hint_band">Searches Spotify, YouTube, Apple Music and Google for artists already performing under this exact name.</p>
+        <div class="err" id="err-band" role="alert"></div>
+      </form>
+      <div id="results-band"></div>
+    </section>
+
+    <!-- ===== TAB 8 : PET & GAMING ===== -->
+    <section id="panel-pet" role="tabpanel" aria-labelledby="tabbtn-pet" hidden>
+      <form id="form-pet" autocomplete="off">
+        <div class="checkrow">
+          <input id="in-pet" type="text" inputmode="text" maxlength="40" placeholder="Type a pet name or gamertag" data-i18n-ph="ph_pet" aria-label="Pet name or gamertag">
+          <button class="cbtn" id="btn-pet" type="submit" data-i18n="btn_check_pet">Check gamertag</button>
+        </div>
+        <p class="hint" data-i18n="hint_pet">For gamertags: quick links to see whether the tag is already used on Steam, Xbox and PlayStation. For pets: just pick a name you love below.</p>
+        <div class="err" id="err-pet" role="alert"></div>
+      </form>
+      <div id="results-pet"></div>
+      <div class="rcard" style="margin-top:16px">
+        <h2 data-i18n="pet_ideas_h">Cute pet name ideas</h2>
+        <p class="rsub" data-i18n="pet_ideas_sub">Tap any name to use it above.</p>
+        <div class="ideas" id="ideas-pet"></div>
+      </div>
+      <div class="rcard">
+        <h2 data-i18n="game_ideas_h">Stylish gamertag ideas</h2>
+        <p class="rsub" data-i18n="game_ideas_sub">Tap any tag to check whether it is already used.</p>
+        <div class="ideas" id="ideas-game"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ================= HOW IT WORKS ================= -->
+  <section class="block" id="how">
+    <h2 data-i18n="how_h">How the checks work</h2>
+    <p>AvailQo runs every check live, in your browser, at the moment you ask — nothing is cached and nothing is guessed.</p>
+    <ul>
+      <li><strong>Domains — a real check.</strong> We ask the official domain registry for each extension using RDAP, the same system registrars use. If the registry holds the domain, it is <em>Taken</em>. If the registry says no such domain exists, it is <em>Available</em>. If a registry cannot be reached, we say <em>Couldn't verify</em> rather than guess.</li>
+      <li><strong>Social handles — a guided check.</strong> Instagram, YouTube, X, TikTok and Facebook do not let outside tools verify a handle reliably, so we hand you a one-tap link to each profile. If the profile opens, the handle is taken; if the network says it does not exist, the handle is likely free.</li>
+      <li><strong>Companies already using the name.</strong> A web search for the exact name, plus India's official MCA company-name service, shows whether a business is already trading under it.</li>
+      <li><strong>Movie titles.</strong> Film databases (IMDb, Wikipedia, YouTube) show whether a film with the same or a similar title already exists.</li>
+      <li><strong>Baby names.</strong> Meaning and origin lookups come from established name sources — we link you to them instead of inventing meanings.</li>
+      <li><strong>Trademarks — the official databases.</strong> A trademark can block a name even when the domain is free. Start with the WIPO Global Brand Database (worldwide), then check your own country's official office — the results link to the USA, EU, UK, India, UAE, Canada, Australia and a directory of every other country's office. Always check the class that matches your business.</li>
+    </ul>
+    <div class="honest"><strong data-i18n="honest_strong">Honest note:</strong> <span data-i18n="honest">AvailQo is a fast first check — not a legal clearance. For a final trademark opinion, consult a trademark attorney or CA.</span></div>
+  </section>
+
+  <!-- ================= FAQ ================= -->
+  <section class="block faq" id="faq">
+    <h2 data-i18n="faq_h">Frequently asked questions</h2>
+    <details><summary>Is AvailQo free?</summary><p>Yes. AvailQo is completely free and needs no sign-up. Checks run live in your browser.</p></details>
+    <details><summary>How does the domain check work?</summary><p>AvailQo asks the official domain registries directly, using the RDAP system — the same source registrars use. If the registry has the domain on record it shows as Taken; if the registry says it does not exist, it shows as Available.</p></details>
+    <details><summary>If a domain is free, is the name legally safe to use?</summary><p>Not automatically. A free domain does not clear a trademark. Always run the official trademark searches linked in the results (WIPO, IP India, UAE Ministry of Economy &amp; Tourism, USPTO) and, for a final opinion, consult a trademark attorney or CA.</p></details>
+    <details><summary>Can AvailQo check social media handles for me?</summary><p>Social networks do not let outside tools verify handles reliably, so AvailQo gives you a one-tap link to each profile. If the profile opens, the handle is taken; if the network says the page does not exist, the handle is likely free.</p></details>
+    <details><summary>What should I do once I find a free name?</summary><p>Register the domain quickly — a free name can be taken by anyone at any time. Then create your website. You can build one free on <a href="https://webtechqo.com" target="_blank" rel="noopener">Techqo</a>.</p></details>
+  </section>
+</main>
+
+<footer class="site">
+  <div class="wrap">
+    <p><strong>AvailQo</strong> — <span data-i18n="footer_desc">free name availability checker for brands, movie titles and baby names.</span><br>
+    <a href="privacy/" data-i18n="menu_privacy">Privacy Policy</a> · <a href="#how" data-i18n="menu_how">How it works</a> · <a href="https://webtechqo.com" target="_blank" rel="noopener" data-i18n="menu_techqo">Create your website free — Techqo</a></p>
+    <p>© 2026 Techqo</p>
+  </div>
+</footer>
+
+<div id="pwaBar" role="dialog" aria-label="Install AvailQo">
+  <span class="t">📲 <span data-i18n="pwa_t">Get the <b>AvailQo</b> app — completely free, no Play Store needed.</span><span class="note" data-i18n="pwa_note">100% free. It only adds this website as an app on your phone — nothing else will be installed. No sign-up, remove anytime.</span></span>
+  <div class="rowb"><button class="go" id="pwaGo" data-i18n="install">Install</button><button id="pwaX" data-i18n="notnow">Not now</button></div>
+</div>
+
+<div class="bottombar"><div class="in">
+  <button id="shareBtn" type="button">↗ <span data-i18n="share">Share</span></button>
+  <button id="installBtn" class="primary" type="button">⬇ <span data-i18n="install_app">Install app</span></button>
+</div></div>
+
+<div id="toast" role="status"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
