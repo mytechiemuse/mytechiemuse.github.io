@@ -1848,37 +1848,350 @@ function textDiff(a, b, opts) {
   }
   function tResume(box) {
     var out = res(box);
-    var name = h('input', { type: 'text', placeholder: 'Your full name' });
-    var title = h('input', { type: 'text', placeholder: 'Job title — e.g. Sales Executive' });
-    var contact = h('input', { type: 'text', placeholder: 'Email · Phone · City' });
-    var summary = h('textarea', { rows: '3', placeholder: 'Two or three lines about you and your experience…' });
-    var skills = h('input', { type: 'text', placeholder: 'Skills, separated by commas' });
-    var exp = h('textarea', { rows: '5', placeholder: 'One job per line — e.g. Sales Executive, ABC Trading, 2021–2024: Grew sales 20%' });
-    var edu = h('textarea', { rows: '3', placeholder: 'One per line — e.g. B.Com, University of Madras, 2019' });
-    var prev = h('div', { style: 'background:#ffffff;color:#152030;border-radius:12px;padding:22px;margin-top:12px;font-family:Georgia,serif' });
-    function esc(t) { return (t||'').replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
-    function upd() {
-      var html = '<h1 style="margin:0;font-size:26px;color:#0b2a5b">' + esc(name.value || 'Your Name') + '</h1>';
-      if (title.value) html += '<p style="margin:2px 0;color:#9a6a0c;font-weight:700">' + esc(title.value) + '</p>';
-      if (contact.value) html += '<p style="margin:2px 0;font-size:13px;color:#444">' + esc(contact.value) + '</p>';
-      if (summary.value) html += '<h3 style="margin:14px 0 4px;color:#0b2a5b">Summary</h3><p style="margin:0;font-size:14px;line-height:1.55">' + esc(summary.value) + '</p>';
-      if (skills.value) html += '<h3 style="margin:14px 0 4px;color:#0b2a5b">Skills</h3><p style="margin:0;font-size:14px">' + esc(skills.value) + '</p>';
-      if (exp.value) html += '<h3 style="margin:14px 0 4px;color:#0b2a5b">Experience</h3>' + exp.value.split('\n').filter(Boolean).map(function(l){ return '<p style="margin:0 0 6px;font-size:14px;line-height:1.5">' + esc(l) + '</p>'; }).join('');
-      if (edu.value) html += '<h3 style="margin:14px 0 4px;color:#0b2a5b">Education</h3>' + edu.value.split('\n').filter(Boolean).map(function(l){ return '<p style="margin:0 0 6px;font-size:14px">' + esc(l) + '</p>'; }).join('');
-      prev.innerHTML = html;
+    var LSKEY = 'gearqo-resume-builder-v1';
+    var SWATCHES = ['#0f2a52', '#0e7c86', '#7a1f2b', '#1e6b3a', '#5b2a86', '#8a6d1f'];
+    var TEMPLATES = [['executive', 'Executive'], ['minimal', 'Minimal'], ['modern', 'Modern']];
+    function blankExp() { return { role: '', company: '', start: '', end: '', desc: '' }; }
+    function blankEdu() { return { qual: '', inst: '', year: '', desc: '' }; }
+    var state = { name: '', title: '', email: '', phone: '', location: '', web: '', summary: '', skills: '', langs: '', template: 'executive', accent: '#0f2a52', exp: [blankExp()], edu: [blankEdu()] };
+    try {
+      var saved = JSON.parse(localStorage.getItem(LSKEY) || 'null');
+      if (saved && typeof saved === 'object') {
+        ['name', 'title', 'email', 'phone', 'location', 'web', 'summary', 'skills', 'langs', 'template', 'accent'].forEach(function (k) { if (typeof saved[k] === 'string') state[k] = saved[k]; });
+        if (Array.isArray(saved.exp)) state.exp = saved.exp;
+        if (Array.isArray(saved.edu)) state.edu = saved.edu;
+      }
+    } catch (e) {}
+    if (state.template !== 'executive' && state.template !== 'minimal' && state.template !== 'modern') state.template = 'executive';
+    if (!state.exp.length) state.exp = [blankExp()];
+    if (!state.edu.length) state.edu = [blankEdu()];
+
+    function esc(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+    function listOf(s) { return String(s || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean); }
+    function contactParts() { return [state.email, state.phone, state.location, state.web].map(function (x) { return (x || '').trim(); }).filter(Boolean); }
+    function datesOf(e) { var a = (e.start || '').trim(), b = (e.end || '').trim(); return a && b ? a + ' \u2013 ' + b : (a || b); }
+    function expFilled(e) { return ((e.role || '') + (e.company || '') + (e.start || '') + (e.end || '') + (e.desc || '')).trim().length > 0; }
+    function eduFilled(e) { return ((e.qual || '') + (e.inst || '') + (e.year || '') + (e.desc || '')).trim().length > 0; }
+    function hasContent() {
+      if ((state.name + state.title + state.summary + state.skills + state.langs).trim()) return true;
+      if (contactParts().length) return true;
+      return state.exp.some(expFilled) || state.edu.some(eduFilled);
     }
-    [name,title,contact,summary,skills,exp,edu].forEach(function(el){ el.addEventListener('input', upd); });
-    box.appendChild(field('Full name', name)); box.appendChild(field('Job title', title)); box.appendChild(field('Contact line', contact));
-    box.appendChild(field('Summary', summary)); box.appendChild(field('Skills', skills)); box.appendChild(field('Experience', exp)); box.appendChild(field('Education', edu));
-    box.appendChild(prev);
-    box.appendChild(btn('Print / Save as PDF', function(){
-      var w = window.open('', '_blank');
-      if (!w) { out.textContent = 'Your browser blocked the print window — please allow pop-ups for this site and try again.'; return; }
-      w.document.write('<html><head><title>Resume — ' + esc(name.value || 'CV') + '</title></head><body style="font-family:Georgia,serif;max-width:720px;margin:24px auto;color:#152030">' + prev.innerHTML + '</body></html>');
-      w.document.close(); w.focus(); setTimeout(function(){ w.print(); }, 350);
-    }));
-    out.textContent = 'Fill the form — your resume builds itself below. Nothing is uploaded anywhere.';
-    upd();
+    function descHTML(desc, color) {
+      var lines = String(desc || '').split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
+      if (!lines.length) return '';
+      if (lines.length === 1) return '<p style="margin:0.9cqw 0 0;font-size:1.92cqw;line-height:1.55;color:' + color + '">' + esc(lines[0].replace(/^[•\-*]\s*/, '')) + '</p>';
+      var s = '<ul style="margin:0.9cqw 0 0;padding:0;list-style:none">';
+      lines.forEach(function (l) { s += '<li style="font-size:1.92cqw;line-height:1.55;color:' + color + ';padding-left:2.8cqw;text-indent:-2.8cqw">•&ensp;' + esc(l.replace(/^[•\-*]\s*/, '')) + '</li>'; });
+      return s + '</ul>';
+    }
+
+    /* ----- sheet renderers (sizes in cqw: 100cqw = A4 width) ----- */
+    function sheetExecutive() {
+      var A = state.accent, GOLD = '#c9a227';
+      var s = '<div style="background:#ffffff;color:#1d2733;font-family:Georgia,\'Times New Roman\',serif;width:100%;height:100%;box-sizing:border-box;padding:0 7cqw 6.5cqw">';
+      s += '<div style="background:' + A + ';margin:0 -7cqw;padding:5.4cqw 7cqw 4.6cqw">';
+      s += '<div style="font-size:4.5cqw;line-height:1.15;color:#ffffff;font-weight:700;letter-spacing:0.03em">' + (state.name.trim() ? esc(state.name) : '<span style="opacity:0.55">Your Name</span>') + '</div>';
+      if (state.title.trim()) s += '<div style="font-size:2.1cqw;color:#e9c883;margin-top:1.3cqw;letter-spacing:0.22em;text-transform:uppercase;font-family:Arial,sans-serif;font-weight:700">' + esc(state.title) + '</div>';
+      var cp = contactParts();
+      if (cp.length) s += '<div style="font-size:1.8cqw;color:rgba(255,255,255,0.88);margin-top:1.9cqw;font-family:Arial,sans-serif">' + cp.map(esc).join('&nbsp;&nbsp;·&nbsp;&nbsp;') + '</div>';
+      s += '</div>';
+      function head(t) { return '<div style="font-size:2.2cqw;letter-spacing:0.18em;text-transform:uppercase;color:' + A + ';border-bottom:0.32cqw solid ' + GOLD + ';padding-bottom:0.9cqw;margin:4.4cqw 0 2.2cqw;font-weight:700">' + t + '</div>'; }
+      if (state.summary.trim()) s += head('Profile') + '<p style="margin:0;font-size:1.95cqw;line-height:1.6">' + esc(state.summary).replace(/\n/g, '<br>') + '</p>';
+      var exps = state.exp.filter(expFilled);
+      if (exps.length) {
+        s += head('Experience');
+        exps.forEach(function (e) {
+          s += '<div style="margin-bottom:3.2cqw"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:3cqw"><span style="font-size:2.1cqw;font-weight:700">' + esc(e.role) + '</span><span style="font-size:1.75cqw;color:#5c6a7a;white-space:nowrap;font-family:Arial,sans-serif">' + esc(datesOf(e)) + '</span></div>';
+          if ((e.company || '').trim()) s += '<div style="font-size:1.95cqw;color:' + A + ';font-style:italic;margin-top:0.4cqw">' + esc(e.company) + '</div>';
+          s += descHTML(e.desc, '#2a3644') + '</div>';
+        });
+      }
+      var edus = state.edu.filter(eduFilled);
+      if (edus.length) {
+        s += head('Education');
+        edus.forEach(function (e) {
+          s += '<div style="margin-bottom:2.6cqw"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:3cqw"><span style="font-size:2.05cqw;font-weight:700">' + esc(e.qual) + '</span><span style="font-size:1.75cqw;color:#5c6a7a;white-space:nowrap;font-family:Arial,sans-serif">' + esc(e.year) + '</span></div>';
+          if ((e.inst || '').trim()) s += '<div style="font-size:1.95cqw;font-style:italic;color:#2a3644;margin-top:0.4cqw">' + esc(e.inst) + '</div>';
+          s += descHTML(e.desc, '#2a3644') + '</div>';
+        });
+      }
+      var sk = listOf(state.skills);
+      if (sk.length) s += head('Skills') + '<p style="margin:0;font-size:1.95cqw;line-height:1.65">' + sk.map(esc).join('&nbsp;&nbsp;·&nbsp;&nbsp;') + '</p>';
+      var lg = listOf(state.langs);
+      if (lg.length) s += head('Languages') + '<p style="margin:0;font-size:1.95cqw;line-height:1.65">' + lg.map(esc).join(', ') + '</p>';
+      if (!hasContent()) s += '<p style="margin-top:6cqw;font-size:1.95cqw;color:#98a4b3;font-family:Arial,sans-serif;text-align:center">Your resume will appear here as you type.</p>';
+      return s + '</div>';
+    }
+    function sheetMinimal() {
+      var A = state.accent;
+      var s = '<div style="background:#ffffff;color:#14181d;font-family:Arial,Helvetica,sans-serif;width:100%;height:100%;box-sizing:border-box;padding:6.5cqw 7cqw">';
+      s += '<div style="font-size:4.4cqw;line-height:1.15;font-weight:700;letter-spacing:-0.01em">' + (state.name.trim() ? esc(state.name) : '<span style="color:#a7b0ba">Your Name</span>') + '</div>';
+      if (state.title.trim()) s += '<div style="font-size:2.05cqw;color:#4a5560;margin-top:1.1cqw">' + esc(state.title) + '</div>';
+      var cp = contactParts();
+      s += '<div style="font-size:1.8cqw;color:#55606b;padding:2.2cqw 0 2.6cqw;border-bottom:0.3cqw solid ' + A + '">' + (cp.length ? cp.map(esc).join('&nbsp;&nbsp;·&nbsp;&nbsp;') : '&nbsp;') + '</div>';
+      function head(t) { return '<div style="font-size:1.95cqw;letter-spacing:0.22em;text-transform:uppercase;font-weight:700;color:#14181d;border-bottom:0.14cqw solid #e2e6ea;padding-bottom:0.8cqw;margin:4.2cqw 0 2.1cqw">' + t + '</div>'; }
+      if (state.summary.trim()) s += head('Profile') + '<p style="margin:0;font-size:1.95cqw;line-height:1.6;color:#232a31">' + esc(state.summary).replace(/\n/g, '<br>') + '</p>';
+      var exps = state.exp.filter(expFilled);
+      if (exps.length) {
+        s += head('Experience');
+        exps.forEach(function (e) {
+          s += '<div style="margin-bottom:3cqw"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:3cqw"><span style="font-size:2.05cqw;font-weight:700">' + esc(e.role) + '</span><span style="font-size:1.75cqw;color:#6a7683;white-space:nowrap">' + esc(datesOf(e)) + '</span></div>';
+          if ((e.company || '').trim()) s += '<div style="font-size:1.95cqw;color:#3c4652;margin-top:0.4cqw">' + esc(e.company) + '</div>';
+          s += descHTML(e.desc, '#232a31') + '</div>';
+        });
+      }
+      var edus = state.edu.filter(eduFilled);
+      if (edus.length) {
+        s += head('Education');
+        edus.forEach(function (e) {
+          s += '<div style="margin-bottom:2.6cqw"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:3cqw"><span style="font-size:2cqw;font-weight:700">' + esc(e.qual) + '</span><span style="font-size:1.75cqw;color:#6a7683;white-space:nowrap">' + esc(e.year) + '</span></div>';
+          if ((e.inst || '').trim()) s += '<div style="font-size:1.95cqw;color:#3c4652;margin-top:0.4cqw">' + esc(e.inst) + '</div>';
+          s += descHTML(e.desc, '#232a31') + '</div>';
+        });
+      }
+      var sk = listOf(state.skills);
+      if (sk.length) s += head('Skills') + '<p style="margin:0;font-size:1.95cqw;line-height:1.65;color:#232a31">' + sk.map(esc).join(', ') + '</p>';
+      var lg = listOf(state.langs);
+      if (lg.length) s += head('Languages') + '<p style="margin:0;font-size:1.95cqw;line-height:1.65;color:#232a31">' + lg.map(esc).join(', ') + '</p>';
+      if (!hasContent()) s += '<p style="margin-top:6cqw;font-size:1.95cqw;color:#a7b0ba;text-align:center">Your resume will appear here as you type.</p>';
+      return s + '</div>';
+    }
+    function sheetModern() {
+      var A = state.accent;
+      var s = '<div style="background:#ffffff;color:#1c2733;font-family:\'Segoe UI\',Arial,sans-serif;width:100%;height:100%;box-sizing:border-box;display:flex">';
+      var cp = contactParts();
+      var sk = listOf(state.skills);
+      var lg = listOf(state.langs);
+      s += '<div style="width:30%;background:' + A + ';color:#ffffff;padding:6cqw 3.4cqw;box-sizing:border-box">';
+      function sideHead(t, first) { return '<div style="font-size:1.95cqw;letter-spacing:0.16em;text-transform:uppercase;font-weight:700;border-bottom:0.25cqw solid rgba(255,255,255,0.45);padding-bottom:0.9cqw;margin:' + (first ? '0' : '4.6cqw') + ' 0 2.1cqw">' + t + '</div>'; }
+      s += sideHead('Contact', true);
+      if (cp.length) cp.forEach(function (p) { s += '<div style="font-size:1.78cqw;line-height:1.5;margin-bottom:1.1cqw;overflow-wrap:anywhere">' + esc(p) + '</div>'; });
+      else s += '<div style="font-size:1.78cqw;color:rgba(255,255,255,0.6)">Your details will appear here.</div>';
+      if (sk.length) {
+        s += sideHead('Skills', false) + '<div>';
+        sk.forEach(function (x) { s += '<span style="display:inline-block;background:rgba(255,255,255,0.16);border-radius:99px;padding:0.7cqw 1.9cqw;margin:0 1cqw 1.2cqw 0;font-size:1.72cqw">' + esc(x) + '</span>'; });
+        s += '</div>';
+      }
+      if (lg.length) {
+        s += sideHead('Languages', false);
+        lg.forEach(function (x) { s += '<div style="font-size:1.85cqw;line-height:1.5;margin-bottom:0.8cqw">' + esc(x) + '</div>'; });
+      }
+      s += '</div>';
+      s += '<div style="flex:1;padding:6cqw 5.2cqw;box-sizing:border-box;min-width:0">';
+      s += '<div style="font-size:4.1cqw;line-height:1.15;font-weight:700;color:#152030">' + (state.name.trim() ? esc(state.name) : '<span style="color:#a7b0ba">Your Name</span>') + '</div>';
+      if (state.title.trim()) s += '<div style="font-size:2.1cqw;color:' + A + ';margin-top:1.1cqw;font-weight:600">' + esc(state.title) + '</div>';
+      function head(t) { return '<div style="font-size:2.05cqw;letter-spacing:0.14em;text-transform:uppercase;font-weight:700;color:' + A + ';border-bottom:0.28cqw solid ' + A + ';padding-bottom:0.8cqw;margin:4.2cqw 0 2.1cqw">' + t + '</div>'; }
+      if (state.summary.trim()) s += head('Profile') + '<p style="margin:0;font-size:1.95cqw;line-height:1.6">' + esc(state.summary).replace(/\n/g, '<br>') + '</p>';
+      var exps = state.exp.filter(expFilled);
+      if (exps.length) {
+        s += head('Experience');
+        exps.forEach(function (e) {
+          s += '<div style="margin-bottom:3cqw"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:3cqw"><span style="font-size:2.05cqw;font-weight:700">' + esc(e.role) + '</span><span style="font-size:1.72cqw;color:#5c6a7a;white-space:nowrap">' + esc(datesOf(e)) + '</span></div>';
+          if ((e.company || '').trim()) s += '<div style="font-size:1.95cqw;color:' + A + ';margin-top:0.4cqw;font-weight:600">' + esc(e.company) + '</div>';
+          s += descHTML(e.desc, '#2a3644') + '</div>';
+        });
+      }
+      var edus = state.edu.filter(eduFilled);
+      if (edus.length) {
+        s += head('Education');
+        edus.forEach(function (e) {
+          s += '<div style="margin-bottom:2.6cqw"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:3cqw"><span style="font-size:2cqw;font-weight:700">' + esc(e.qual) + '</span><span style="font-size:1.72cqw;color:#5c6a7a;white-space:nowrap">' + esc(e.year) + '</span></div>';
+          if ((e.inst || '').trim()) s += '<div style="font-size:1.95cqw;color:#2a3644;margin-top:0.4cqw">' + esc(e.inst) + '</div>';
+          s += descHTML(e.desc, '#2a3644') + '</div>';
+        });
+      }
+      if (!hasContent()) s += '<p style="margin-top:6cqw;font-size:1.95cqw;color:#98a4b3;text-align:center">Your resume will appear here as you type.</p>';
+      return s + '</div></div>';
+    }
+    function sheetHTML() { return state.template === 'minimal' ? sheetMinimal() : state.template === 'modern' ? sheetModern() : sheetExecutive(); }
+
+    /* ----- page scaffolding ----- */
+    var style = h('style');
+    style.textContent = '.rb-lab{display:block;font-size:0.82rem;color:#9fb0cc;font-weight:600;margin-bottom:6px}'
+      + '.rb-tplb{padding:9px 16px;border-radius:9px;border:1px solid #2a3757;background:#0d1526;color:#dbe3f5;cursor:pointer;font:inherit;font-weight:600;margin:0 8px 8px 0}'
+      + '.rb-tplb.on{border-color:#e9c883;color:#e9c883;background:rgba(236,201,135,0.08)}'
+      + '.rb-sw{width:32px;height:32px;border-radius:50%;border:2px solid rgba(255,255,255,0.25);cursor:pointer;padding:0;margin:0 6px 6px 0;vertical-align:middle}'
+      + '.rb-sw.on{border-color:#e9c883;box-shadow:0 0 0 2px rgba(233,200,131,0.45)}'
+      + '.rb-wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}'
+      + '@media(max-width:920px){.rb-wrap{grid-template-columns:1fr}}'
+      + '.rb-pv{position:sticky;top:96px}@media(max-width:920px){.rb-pv{position:static}}'
+      + '.rb-sheetbox{width:100%;aspect-ratio:210/297;background:#ffffff;border-radius:6px;box-shadow:0 14px 40px rgba(0,0,0,0.5);overflow:hidden}'
+      + '.rb-sheet{width:100%;height:100%;container-type:inline-size;overflow:hidden}'
+      + '.rb-sec{background:rgba(255,255,255,0.03);border:1px solid #2a3757;border-radius:12px;padding:6px 14px 14px;margin-bottom:14px}'
+      + '.rb-sec>h3{margin:10px 0 4px;font-size:1rem;color:#e9c883}'
+      + '.rb-entry{border:1px dashed #2a3757;border-radius:10px;padding:6px 12px 10px;margin:10px 0}'
+      + '.rb-grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}@media(max-width:560px){.rb-grid2{grid-template-columns:1fr}}'
+      + '.rb-rm{background:none;border:0;color:#ff9c9c;cursor:pointer;font:inherit;font-size:0.85rem;font-weight:700;padding:8px 0 2px}'
+      + '.rb-alt{background:#0d1526;color:#dbe3f5;border:1px solid #2a3757;box-shadow:none}'
+      + '#rbPrint{display:none}'
+      + '@media print{@page{size:A4;margin:0}body>*:not(#rbPrint){display:none!important}#rbPrint{display:block!important;width:210mm;container-type:inline-size}#rbPrint .rb-sheet{height:auto;overflow:visible}*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}}';
+    box.appendChild(style);
+
+    var printSheet = document.getElementById('rbPrint');
+    if (!printSheet) { printSheet = h('div', { id: 'rbPrint' }); document.body.appendChild(printSheet); }
+
+    /* toolbar: templates + accent */
+    var bar = h('div', { style: 'display:flex;flex-wrap:wrap;gap:8px 26px;align-items:flex-end;justify-content:space-between;margin-bottom:14px' });
+    var tplBox = h('div');
+    tplBox.appendChild(h('span', { 'class': 'rb-lab' }, 'Template'));
+    var tplBtns = [];
+    TEMPLATES.forEach(function (t) {
+      var b = h('button', { 'class': 'rb-tplb', type: 'button' }, t[1]);
+      b.addEventListener('click', function () { state.template = t[0]; syncTpl(); render(); });
+      tplBtns.push({ id: t[0], el: b });
+      tplBox.appendChild(b);
+    });
+    bar.appendChild(tplBox);
+    var accBox = h('div');
+    accBox.appendChild(h('span', { 'class': 'rb-lab' }, 'Accent colour'));
+    var swBtns = [];
+    SWATCHES.forEach(function (c) {
+      var b = h('button', { 'class': 'rb-sw', type: 'button', 'aria-label': 'Accent colour ' + c });
+      b.style.background = c;
+      b.addEventListener('click', function () { state.accent = c; colorIn.value = c; syncAcc(); render(); });
+      swBtns.push({ c: c, el: b });
+      accBox.appendChild(b);
+    });
+    var colorIn = h('input', { type: 'color', 'aria-label': 'Custom accent colour' });
+    colorIn.value = state.accent;
+    colorIn.style.cssText = 'display:inline-block;width:52px;vertical-align:middle;margin-bottom:6px';
+    colorIn.addEventListener('input', function () { state.accent = colorIn.value; syncAcc(); render(); });
+    accBox.appendChild(colorIn);
+    bar.appendChild(accBox);
+    box.appendChild(bar);
+    function syncTpl() { tplBtns.forEach(function (x) { x.el.className = 'rb-tplb' + (state.template === x.id ? ' on' : ''); }); }
+    function syncAcc() { swBtns.forEach(function (x) { x.el.className = 'rb-sw' + (state.accent.toLowerCase() === x.c ? ' on' : ''); }); }
+    syncTpl(); syncAcc();
+
+    /* form + preview columns */
+    var wrap = h('div', { 'class': 'rb-wrap' });
+    var formCol = h('div');
+    var pvCol = h('div', { 'class': 'rb-pv' });
+    wrap.appendChild(formCol); wrap.appendChild(pvCol);
+    box.appendChild(wrap);
+
+    function sec(title) { var d = h('div', { 'class': 'rb-sec' }); d.appendChild(h('h3', null, title)); return d; }
+    function textIn(key, type) { var i = h('input', { type: type || 'text' }); i.value = state[key] || ''; i.addEventListener('input', function () { state[key] = i.value; render(); }); return i; }
+    function areaIn(key, rows) { var t = h('textarea', { rows: String(rows || 3) }); t.value = state[key] || ''; t.addEventListener('input', function () { state[key] = t.value; render(); }); return t; }
+    function entIn(item, key) { var i = h('input', { type: 'text' }); i.value = item[key] || ''; i.addEventListener('input', function () { item[key] = i.value; render(); }); return i; }
+    function entArea(item, key) { var t = h('textarea', { rows: '3' }); t.value = item[key] || ''; t.addEventListener('input', function () { item[key] = t.value; render(); }); return t; }
+
+    var sPersonal = sec('Your details');
+    sPersonal.appendChild(field('Full name', textIn('name')));
+    sPersonal.appendChild(field('Job title', textIn('title')));
+    var rowA = h('div', { 'class': 'rb-grid2' });
+    rowA.appendChild(field('Email', textIn('email', 'email')));
+    rowA.appendChild(field('Phone', textIn('phone', 'tel')));
+    sPersonal.appendChild(rowA);
+    var rowB = h('div', { 'class': 'rb-grid2' });
+    rowB.appendChild(field('Location', textIn('location')));
+    rowB.appendChild(field('Website / LinkedIn', textIn('web')));
+    sPersonal.appendChild(rowB);
+    formCol.appendChild(sPersonal);
+
+    var sSummary = sec('Professional summary');
+    sSummary.appendChild(field('Summary', areaIn('summary', 4)));
+    formCol.appendChild(sSummary);
+
+    var sExp = sec('Experience');
+    var expWrap = h('div');
+    sExp.appendChild(expWrap);
+    sExp.appendChild(btn('Add another job', function () { state.exp.push(blankExp()); buildExp(); render(); }));
+    formCol.appendChild(sExp);
+    function buildExp() {
+      expWrap.innerHTML = '';
+      state.exp.forEach(function (e, idx) {
+        var ed = h('div', { 'class': 'rb-entry' });
+        ed.appendChild(h('div', { style: 'font-weight:700;color:#dbe3f5;font-size:0.9rem;margin-top:6px' }, 'Job ' + (idx + 1)));
+        var r1 = h('div', { 'class': 'rb-grid2' });
+        r1.appendChild(field('Job title', entIn(e, 'role')));
+        r1.appendChild(field('Company', entIn(e, 'company')));
+        ed.appendChild(r1);
+        var r2 = h('div', { 'class': 'rb-grid2' });
+        r2.appendChild(field('Start', entIn(e, 'start')));
+        r2.appendChild(field('End', entIn(e, 'end')));
+        ed.appendChild(r2);
+        ed.appendChild(field('What you did (one point per line)', entArea(e, 'desc')));
+        var rm = h('button', { 'class': 'rb-rm', type: 'button' }, 'Remove this job');
+        rm.addEventListener('click', function () { state.exp.splice(idx, 1); buildExp(); render(); });
+        ed.appendChild(rm);
+        expWrap.appendChild(ed);
+      });
+    }
+    buildExp();
+
+    var sEdu = sec('Education');
+    var eduWrap = h('div');
+    sEdu.appendChild(eduWrap);
+    sEdu.appendChild(btn('Add another qualification', function () { state.edu.push(blankEdu()); buildEdu(); render(); }));
+    formCol.appendChild(sEdu);
+    function buildEdu() {
+      eduWrap.innerHTML = '';
+      state.edu.forEach(function (e, idx) {
+        var ed = h('div', { 'class': 'rb-entry' });
+        ed.appendChild(h('div', { style: 'font-weight:700;color:#dbe3f5;font-size:0.9rem;margin-top:6px' }, 'Qualification ' + (idx + 1)));
+        ed.appendChild(field('Qualification', entIn(e, 'qual')));
+        var r = h('div', { 'class': 'rb-grid2' });
+        r.appendChild(field('School / University', entIn(e, 'inst')));
+        r.appendChild(field('Year', entIn(e, 'year')));
+        ed.appendChild(r);
+        ed.appendChild(field('Details (optional)', entArea(e, 'desc')));
+        var rm = h('button', { 'class': 'rb-rm', type: 'button' }, 'Remove this qualification');
+        rm.addEventListener('click', function () { state.edu.splice(idx, 1); buildEdu(); render(); });
+        ed.appendChild(rm);
+        eduWrap.appendChild(ed);
+      });
+    }
+    buildEdu();
+
+    var sSkills = sec('Skills & languages');
+    sSkills.appendChild(field('Skills (separated by commas)', textIn('skills')));
+    sSkills.appendChild(field('Languages (optional, separated by commas)', textIn('langs')));
+    formCol.appendChild(sSkills);
+
+    var actions = h('div', { style: 'margin:2px 0 6px' });
+    actions.appendChild(btn('Download PDF', doPrint));
+    var printB = h('button', { 'class': 'btn rb-alt', type: 'button' }, 'Print');
+    printB.addEventListener('click', doPrint);
+    actions.appendChild(printB);
+    var clearB = h('button', { 'class': 'btn rb-alt', type: 'button' }, 'Clear everything');
+    clearB.addEventListener('click', function () {
+      if (!window.confirm('Erase your whole resume draft from this browser?')) return;
+      try { localStorage.removeItem(LSKEY); } catch (e) {}
+      window.location.reload();
+    });
+    actions.appendChild(clearB);
+    formCol.appendChild(actions);
+
+    pvCol.appendChild(h('span', { 'class': 'rb-lab' }, 'Live preview — A4'));
+    var sheetBox = h('div', { 'class': 'rb-sheetbox' });
+    var sheetEl = h('div', { 'class': 'rb-sheet' });
+    sheetBox.appendChild(sheetEl);
+    pvCol.appendChild(sheetBox);
+    var hint = h('p', { style: 'display:none;color:#9aa7ba;font-size:0.9rem;margin-top:10px' }, 'Your resume is longer than one A4 page — the extra content will flow onto page 2 in the PDF.');
+    pvCol.appendChild(hint);
+
+    var saveT = null;
+    function save() { try { localStorage.setItem(LSKEY, JSON.stringify(state)); } catch (e) {} }
+    function render() {
+      var html = sheetHTML();
+      sheetEl.innerHTML = html;
+      printSheet.innerHTML = '<div class="rb-sheet">' + html + '</div>';
+      hint.style.display = sheetEl.scrollHeight > sheetEl.clientHeight + 4 ? 'block' : 'none';
+      clearTimeout(saveT); saveT = setTimeout(save, 250);
+    }
+    var oldTitle = document.title;
+    function doPrint() {
+      render();
+      var nm = state.name.trim();
+      document.title = nm ? nm + ' \u2013 Resume' : 'Resume';
+      window.print();
+      setTimeout(function () { document.title = oldTitle; }, 600);
+    }
+    window.addEventListener('afterprint', function () { document.title = oldTitle; });
+    render();
+    out.textContent = 'Fill in your details — your resume builds itself in the preview as you type, and your draft auto-saves in this browser only. When you tap Download PDF, choose \u201CSave as PDF\u201D in the print window.';
   }
   function tCoverLetter(box) {
     var out = res(box);
