@@ -9212,6 +9212,13 @@ function textDiff(a, b, opts) {
         '.qs-bar b{color:#f7e7bb}' +
         '.qs-prog{height:10px;background:#131c33;border-radius:6px;overflow:hidden;margin:10px 0}' +
         '.qs-prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ecc987,#cfa14f);transition:width .25s}' +
+        '.qs-qrow.fail{border-color:#8c3b3b;background:#2a1215}' +
+        '.qs-upbox{margin:12px 0;padding:13px 14px;border:1px solid #cfa14f;border-radius:12px;background:#10182e}' +
+        '.qs-upbox.done{border-color:#3f7d4e}' +
+        '.qs-upbox.part{border-color:#8c3b3b}' +
+        '.qs-upcount{font-size:1.12rem;font-weight:800;color:#f7e7bb}' +
+        '.qs-upnote{color:#dbe4f5;font-size:.92rem;margin-top:2px}' +
+        '.qs-retrybtn{background:linear-gradient(180deg,#f7e7bb,#cfa14f);color:#171106;border:0}' +
         '.qs-msg{margin:10px 0;padding:11px 12px;border-radius:10px;background:#131c33;border:1px solid #2a3757;color:#dbe4f5}' +
         '.qs-err{border-color:#8c3b3b;background:#2a1215;color:#f3c1c1}' +
         '.qs-inp{width:100%;box-sizing:border-box;padding:14px;border-radius:12px;border:1px solid #2a3757;background:#0b1120;color:#fff;font:inherit;font-size:1.15rem;text-align:center;letter-spacing:.12em;text-transform:uppercase}' +
@@ -9280,9 +9287,17 @@ function textDiff(a, b, opts) {
     tabOpen.addEventListener('click', function () { showTab('open'); });
 
     // ================= CREATE =================
-    var queue = [];           // {file, kind, thumbBlob, url}
+    var queue = [];           // {file, kind, thumbBlob, url, state, status}
     var expiryHours = 168;
     var targetAlbum = null;   // set when adding photos to an existing album
+    var uploadCtx = null;     // {album, total, done, failed} for the current/last batch
+    var runActive = false;    // an upload pool (or single retry) is running
+    var guardOn = false;
+    function qsBeforeUnload(e) { e.preventDefault(); e.returnValue = ''; }
+    function setGuard(on) {
+      if (on && !guardOn) { guardOn = true; window.addEventListener('beforeunload', qsBeforeUnload); }
+      else if (!on && guardOn) { guardOn = false; window.removeEventListener('beforeunload', qsBeforeUnload); }
+    }
 
     var drop = h('div', { 'class': 'qs-drop' });
     drop.appendChild(h('div', { style: 'font-size:2.2rem' }, '🖼️'));
@@ -9319,6 +9334,13 @@ function textDiff(a, b, opts) {
 
     var upBtn = h('button', { type: 'button', 'class': 'qs-big', style: 'margin-top:12px' }, 'Create album & upload');
     paneCreate.appendChild(upBtn);
+    var upPanel = h('div', { 'class': 'qs-upbox', style: 'display:none' });
+    var upCount = h('div', { 'class': 'qs-upcount' }, '');
+    var upProg = h('div', { 'class': 'qs-prog' }); var upBar = h('i', {}); upProg.appendChild(upBar);
+    var upNote = h('div', { 'class': 'qs-upnote' }, 'Keep this page open until all photos are uploaded.');
+    var upRetryWrap = h('div', { style: 'margin-top:9px' });
+    upPanel.appendChild(upCount); upPanel.appendChild(upProg); upPanel.appendChild(upNote); upPanel.appendChild(upRetryWrap);
+    paneCreate.appendChild(upPanel);
     var createMsg = h('div', {});
     paneCreate.appendChild(createMsg);
     var resultBox = h('div', {});
@@ -9380,7 +9402,7 @@ function textDiff(a, b, opts) {
           if (!kind) { skipped.push(f.name + ' (not a photo or video)'); return; }
           if (kind === 'image' && f.size > MAX_IMAGE) { skipped.push(f.name + ' (photo over 15 MB)'); return; }
           if (kind === 'video' && f.size > MAX_VIDEO) { skipped.push(f.name + ' (video over 200 MB)'); return; }
-          var entry = { file: f, kind: kind, thumbBlob: null, url: URL.createObjectURL(f) };
+          var entry = { file: f, kind: kind, thumbBlob: null, url: URL.createObjectURL(f), state: 'queued', status: '' };
           queue.push(entry);
           pending.push(makeThumb(entry).then(function (b) { entry.thumbBlob = b; renderQueue(); }));
         })(list[i]);
@@ -9397,8 +9419,8 @@ function textDiff(a, b, opts) {
       queueBox.innerHTML = '';
       if (!queue.length) return;
       queueBox.appendChild(h('b', {}, queue.length + (queue.length === 1 ? ' file' : ' files') + ' ready to upload'));
-      queue.forEach(function (entry, idx) {
-        var row = h('div', { 'class': 'qs-qrow' });
+      queue.forEach(function (entry) {
+        var row = h('div', { 'class': 'qs-qrow' + (entry.state === 'failed' ? ' fail' : '') });
         if (entry.kind === 'image') {
           row.appendChild(h('img', { src: entry.url, alt: '' }));
         } else {
@@ -9409,13 +9431,23 @@ function textDiff(a, b, opts) {
         mid.appendChild(h('b', { style: 'display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.92rem' }, entry.file.name));
         mid.appendChild(h('span', { style: 'color:#9aa7ba;font-size:.8rem' }, fmtSize(entry.file.size) + (entry.status ? ' · ' + entry.status : '')));
         row.appendChild(mid);
-        var rm = h('button', { type: 'button', 'class': 'qs-ghost', style: 'padding:6px 11px', 'aria-label': 'Remove' }, '✕');
-        rm.addEventListener('click', function () {
-          URL.revokeObjectURL(entry.url);
-          queue.splice(idx, 1);
-          renderQueue();
-        });
-        row.appendChild(rm);
+        if (entry.state === 'failed' && !runActive && uploadCtx && uploadCtx.album) {
+          var rt = h('button', { type: 'button', 'class': 'qs-ghost qs-retrybtn', style: 'padding:6px 11px' }, 'Retry');
+          rt.addEventListener('click', function () {
+            runUploads(uploadCtx.album, [entry]).then(finishUpload);
+          });
+          row.appendChild(rt);
+        }
+        if (!runActive && entry.state !== 'uploading') {
+          var rm = h('button', { type: 'button', 'class': 'qs-ghost', style: 'padding:6px 11px', 'aria-label': 'Remove' }, '✕');
+          rm.addEventListener('click', function () {
+            URL.revokeObjectURL(entry.url);
+            var qi = queue.indexOf(entry);
+            if (qi >= 0) queue.splice(qi, 1);
+            renderQueue();
+          });
+          row.appendChild(rm);
+        }
         queueBox.appendChild(row);
       });
     }
@@ -9465,6 +9497,96 @@ function textDiff(a, b, opts) {
       });
     }
 
+    function showProgress() {
+      if (!uploadCtx) return;
+      var settled = uploadCtx.done + uploadCtx.failed;
+      upPanel.style.display = '';
+      upPanel.className = 'qs-upbox';
+      upCount.textContent = 'Uploading ' + settled + ' of ' + uploadCtx.total;
+      upBar.style.width = (uploadCtx.total ? Math.round(settled / uploadCtx.total * 100) : 0) + '%';
+      upNote.textContent = 'Keep this page open until all photos are uploaded.';
+      upRetryWrap.innerHTML = '';
+    }
+
+    function uploadOne(album, entry) {
+      var fd = new FormData();
+      fd.append('file', entry.file, entry.file.name);
+      if (entry.thumbBlob) fd.append('thumb', entry.thumbBlob, 'thumb.jpg');
+      return api('/api/albums/' + album.albumId + '/items', {
+        method: 'POST', headers: { 'X-Owner-Token': album.ownerToken }, body: fd
+      }).then(function () { return true; }, function () { return false; });
+    }
+
+    // Uploads entries with at most 3 files in flight at once. Successful files
+    // leave the queue; failed files stay in the queue, marked failed, for retry.
+    function runUploads(album, entries) {
+      runActive = true;
+      setGuard(true);
+      showProgress();
+      renderQueue();
+      var idx = 0, active = 0;
+      return new Promise(function (resolve) {
+        function pump() {
+          if (idx >= entries.length && active === 0) { runActive = false; resolve(); return; }
+          while (active < 3 && idx < entries.length) {
+            (function (entry) {
+              idx++; active++;
+              if (entry.state === 'failed') uploadCtx.failed--;
+              entry.state = 'uploading'; entry.status = 'Uploading…';
+              renderQueue();
+              uploadOne(album, entry).then(function (ok) {
+                active--;
+                if (ok) {
+                  entry.state = 'done'; entry.status = 'Done ✓';
+                  uploadCtx.done++;
+                  album.count++;
+                  var qi = queue.indexOf(entry);
+                  if (qi >= 0) queue.splice(qi, 1);
+                  URL.revokeObjectURL(entry.url);
+                } else {
+                  entry.state = 'failed'; entry.status = 'Failed — tap Retry';
+                  uploadCtx.failed++;
+                }
+                showProgress();
+                renderQueue();
+                pump();
+              });
+            })(entries[idx]);
+          }
+        }
+        pump();
+      });
+    }
+
+    function finishUpload() {
+      setGuard(false);
+      if (!uploadCtx || !uploadCtx.album) return;
+      var album = uploadCtx.album;
+      var mine = myAlbums();
+      mine.forEach(function (x) { if (x.albumId === album.albumId) x.count = album.count; });
+      saveMyAlbums(mine);
+      var failedEntries = queue.filter(function (e) { return e.state === 'failed'; });
+      upPanel.style.display = '';
+      upRetryWrap.innerHTML = '';
+      upBar.style.width = (uploadCtx.total ? Math.round(uploadCtx.done / uploadCtx.total * 100) : 100) + '%';
+      if (failedEntries.length) {
+        upPanel.className = 'qs-upbox part';
+        upCount.textContent = uploadCtx.done + ' of ' + uploadCtx.total + ' uploaded — ' + failedEntries.length + ' failed';
+        upNote.textContent = 'Some photos did not upload. Check your connection, then tap Retry failed.';
+        var rb = h('button', { type: 'button', 'class': 'qs-ghost qs-retrybtn' }, 'Retry failed (' + failedEntries.length + ')');
+        rb.addEventListener('click', function () {
+          runUploads(uploadCtx.album, failedEntries.slice()).then(finishUpload);
+        });
+        upRetryWrap.appendChild(rb);
+      } else {
+        upPanel.className = 'qs-upbox done';
+        upCount.textContent = 'All ' + uploadCtx.total + (uploadCtx.total === 1 ? ' photo' : ' photos') + ' uploaded ✓';
+        upNote.textContent = 'Done — you can close this page now.';
+      }
+      renderQueue();
+      renderMine();
+    }
+
     upBtn.addEventListener('click', function () {
       if (!queue.length) {
         createMsg.innerHTML = '';
@@ -9474,9 +9596,8 @@ function textDiff(a, b, opts) {
       upBtn.disabled = true;
       createMsg.innerHTML = '';
       resultBox.innerHTML = '';
-      var prog = h('div', { 'class': 'qs-prog' }); var bar = h('i', {}); prog.appendChild(bar);
-      var status = h('div', { 'class': 'qs-msg' }, 'Starting…');
-      createMsg.appendChild(prog); createMsg.appendChild(status);
+      var entries = queue.slice();
+      uploadCtx = { album: null, total: entries.length, done: 0, failed: 0 };
       var albumPromise = targetAlbum
         ? Promise.resolve(targetAlbum)
         : api('/api/albums', {
@@ -9488,41 +9609,25 @@ function textDiff(a, b, opts) {
             return rec;
           });
       albumPromise.then(function (album) {
-        var done = 0, failed = [], total = queue.length;
-        var chain = Promise.resolve();
-        queue.slice().forEach(function (entry) {
-          chain = chain.then(function () {
-            entry.status = 'Uploading…'; renderQueue();
-            var fd = new FormData();
-            fd.append('file', entry.file, entry.file.name);
-            if (entry.thumbBlob) fd.append('thumb', entry.thumbBlob, 'thumb.jpg');
-            return api('/api/albums/' + album.albumId + '/items', {
-              method: 'POST', headers: { 'X-Owner-Token': album.ownerToken }, body: fd
-            }).then(function () {
-              entry.status = 'Done ✓';
-              queue.splice(queue.indexOf(entry), 1);
-              album.count++;
-            }).catch(function () {
-              entry.status = 'Failed — will stay in the list';
-              failed.push(entry.file.name);
-            }).then(function () {
-              done++;
-              bar.style.width = Math.round(done / total * 100) + '%';
-              status.textContent = 'Uploaded ' + done + ' of ' + total + '…';
-              renderQueue();
-            });
-          });
-        });
-        return chain.then(function () { return { album: album, failed: failed }; });
-      }).then(function (res) {
-        var mine = myAlbums();
-        mine.forEach(function (x) { if (x.albumId === res.album.albumId) x.count = res.album.count; });
-        saveMyAlbums(mine);
-        bar.style.width = '100%';
-        status.textContent = res.failed.length
-          ? 'Finished, but these failed: ' + res.failed.join('; ') + ' — they are still in the list above so you can try again.'
-          : 'All photos uploaded ✓';
-        resultBox.innerHTML = '';
+        uploadCtx.album = album;
+        return runUploads(album, entries).then(function () { return album; });
+      }).then(function (album) {
+        finishUpload();
+        showCodePanel(album);
+        targetAlbum = null;
+        upBtn.textContent = 'Create album & upload';
+        expWrap.style.display = '';
+      }).catch(function (e) {
+        setGuard(false);
+        upPanel.style.display = 'none';
+        createMsg.innerHTML = '';
+        createMsg.appendChild(h('div', { 'class': 'qs-msg qs-err' }, e.message));
+      }).then(function () { upBtn.disabled = false; });
+    });
+
+    function showCodePanel(album) {
+      resultBox.innerHTML = '';
+      var res = { album: album };
         var panel = h('div', { 'class': 'qs-msg', style: 'border-color:#cfa14f' });
         panel.appendChild(h('b', {}, 'Your album code — share this with your friend:'));
         panel.appendChild(h('div', { 'class': 'qs-code' }, res.album.code));
@@ -9541,16 +9646,8 @@ function textDiff(a, b, opts) {
         panel.appendChild(wa);
         panel.appendChild(h('p', { style: 'color:#9aa7ba;font-size:.88rem;margin:10px 0 0' },
           'Your friend opens Gearqo → QoShare → Open album and types the code. Anyone with the code can open the album, so send it only to your person. Downloads are the exact original files — same quality you uploaded.'));
-        resultBox.appendChild(panel);
-        targetAlbum = null;
-        upBtn.textContent = 'Create album & upload';
-        expWrap.style.display = '';
-        renderMine();
-      }).catch(function (e) {
-        status.className = 'qs-msg qs-err';
-        status.textContent = e.message;
-      }).then(function () { upBtn.disabled = false; });
-    });
+      resultBox.appendChild(panel);
+    }
 
     renderMine();
 
