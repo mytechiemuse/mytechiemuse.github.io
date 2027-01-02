@@ -1853,11 +1853,11 @@ function textDiff(a, b, opts) {
     var TEMPLATES = [['executive', 'Executive'], ['minimal', 'Minimal'], ['modern', 'Modern']];
     function blankExp() { return { role: '', company: '', start: '', end: '', desc: '' }; }
     function blankEdu() { return { qual: '', inst: '', year: '', desc: '' }; }
-    var state = { name: '', title: '', email: '', phone: '', location: '', web: '', summary: '', skills: '', langs: '', template: 'executive', accent: '#0f2a52', exp: [blankExp()], edu: [blankEdu()] };
+    var state = { name: '', title: '', email: '', phone: '', location: '', web: '', summary: '', skills: '', langs: '', photo: '', template: 'executive', accent: '#0f2a52', exp: [blankExp()], edu: [blankEdu()] };
     try {
       var saved = JSON.parse(localStorage.getItem(LSKEY) || 'null');
       if (saved && typeof saved === 'object') {
-        ['name', 'title', 'email', 'phone', 'location', 'web', 'summary', 'skills', 'langs', 'template', 'accent'].forEach(function (k) { if (typeof saved[k] === 'string') state[k] = saved[k]; });
+        ['name', 'title', 'email', 'phone', 'location', 'web', 'summary', 'skills', 'langs', 'photo', 'template', 'accent'].forEach(function (k) { if (typeof saved[k] === 'string') state[k] = saved[k]; });
         if (Array.isArray(saved.exp)) state.exp = saved.exp;
         if (Array.isArray(saved.edu)) state.edu = saved.edu;
       }
@@ -1868,14 +1868,14 @@ function textDiff(a, b, opts) {
 
     function esc(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
     function listOf(s) { return String(s || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean); }
-    function contactParts() { return [state.email, state.phone, state.location, state.web].map(function (x) { return (x || '').trim(); }).filter(Boolean); }
+    function contactParts(d) { return [d.email, d.phone, d.location, d.web].map(function (x) { return (x || '').trim(); }).filter(Boolean); }
     function datesOf(e) { var a = (e.start || '').trim(), b = (e.end || '').trim(); return a && b ? a + ' \u2013 ' + b : (a || b); }
     function expFilled(e) { return ((e.role || '') + (e.company || '') + (e.start || '') + (e.end || '') + (e.desc || '')).trim().length > 0; }
     function eduFilled(e) { return ((e.qual || '') + (e.inst || '') + (e.year || '') + (e.desc || '')).trim().length > 0; }
-    function hasContent() {
-      if ((state.name + state.title + state.summary + state.skills + state.langs).trim()) return true;
-      if (contactParts().length) return true;
-      return state.exp.some(expFilled) || state.edu.some(eduFilled);
+    function hasContent(d) {
+      if ((d.name + d.title + d.summary + d.skills + d.langs).trim()) return true;
+      if (contactParts(d).length) return true;
+      return d.exp.some(expFilled) || d.edu.some(eduFilled);
     }
     function descHTML(desc, color) {
       var lines = String(desc || '').split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
@@ -1887,18 +1887,21 @@ function textDiff(a, b, opts) {
     }
 
     /* ----- sheet renderers (sizes in cqw: 100cqw = A4 width) ----- */
-    function sheetExecutive() {
-      var A = state.accent, GOLD = '#c9a227';
+    function sheetExecutive(d) {
+      var A = d.accent, GOLD = '#c9a227';
       var s = '<div style="background:#ffffff;color:#1d2733;font-family:Georgia,\'Times New Roman\',serif;width:100%;height:100%;box-sizing:border-box;padding:0 7cqw 6.5cqw">';
       s += '<div style="background:' + A + ';margin:0 -7cqw;padding:5.4cqw 7cqw 4.6cqw">';
-      s += '<div style="font-size:4.5cqw;line-height:1.15;color:#ffffff;font-weight:700;letter-spacing:0.03em">' + (state.name.trim() ? esc(state.name) : '<span style="opacity:0.55">Your Name</span>') + '</div>';
-      if (state.title.trim()) s += '<div style="font-size:2.1cqw;color:#e9c883;margin-top:1.3cqw;letter-spacing:0.22em;text-transform:uppercase;font-family:Arial,sans-serif;font-weight:700">' + esc(state.title) + '</div>';
-      var cp = contactParts();
+      s += '<div style="display:flex;justify-content:space-between;align-items:center;gap:4cqw"><div style="min-width:0">';
+      s += '<div style="font-size:4.5cqw;line-height:1.15;color:#ffffff;font-weight:700;letter-spacing:0.03em">' + (d.name.trim() ? esc(d.name) : '<span style="opacity:0.55">Your Name</span>') + '</div>';
+      if (d.title.trim()) s += '<div style="font-size:2.1cqw;color:#e9c883;margin-top:1.3cqw;letter-spacing:0.22em;text-transform:uppercase;font-family:Arial,sans-serif;font-weight:700">' + esc(d.title) + '</div>';
+      var cp = contactParts(d);
       if (cp.length) s += '<div style="font-size:1.8cqw;color:rgba(255,255,255,0.88);margin-top:1.9cqw;font-family:Arial,sans-serif">' + cp.map(esc).join('&nbsp;&nbsp;·&nbsp;&nbsp;') + '</div>';
       s += '</div>';
+      if (d.photo) s += '<img src="' + esc(d.photo) + '" alt="" style="width:16.5cqw;height:16.5cqw;object-fit:cover;border-radius:50%;border:0.55cqw solid ' + GOLD + ';flex:none">';
+      s += '</div></div>';
       function head(t) { return '<div style="font-size:2.2cqw;letter-spacing:0.18em;text-transform:uppercase;color:' + A + ';border-bottom:0.32cqw solid ' + GOLD + ';padding-bottom:0.9cqw;margin:4.4cqw 0 2.2cqw;font-weight:700">' + t + '</div>'; }
-      if (state.summary.trim()) s += head('Profile') + '<p style="margin:0;font-size:1.95cqw;line-height:1.6">' + esc(state.summary).replace(/\n/g, '<br>') + '</p>';
-      var exps = state.exp.filter(expFilled);
+      if (d.summary.trim()) s += head('Profile') + '<p style="margin:0;font-size:1.95cqw;line-height:1.6">' + esc(d.summary).replace(/\n/g, '<br>') + '</p>';
+      var exps = d.exp.filter(expFilled);
       if (exps.length) {
         s += head('Experience');
         exps.forEach(function (e) {
@@ -1907,7 +1910,7 @@ function textDiff(a, b, opts) {
           s += descHTML(e.desc, '#2a3644') + '</div>';
         });
       }
-      var edus = state.edu.filter(eduFilled);
+      var edus = d.edu.filter(eduFilled);
       if (edus.length) {
         s += head('Education');
         edus.forEach(function (e) {
@@ -1916,23 +1919,23 @@ function textDiff(a, b, opts) {
           s += descHTML(e.desc, '#2a3644') + '</div>';
         });
       }
-      var sk = listOf(state.skills);
+      var sk = listOf(d.skills);
       if (sk.length) s += head('Skills') + '<p style="margin:0;font-size:1.95cqw;line-height:1.65">' + sk.map(esc).join('&nbsp;&nbsp;·&nbsp;&nbsp;') + '</p>';
-      var lg = listOf(state.langs);
+      var lg = listOf(d.langs);
       if (lg.length) s += head('Languages') + '<p style="margin:0;font-size:1.95cqw;line-height:1.65">' + lg.map(esc).join(', ') + '</p>';
-      if (!hasContent()) s += '<p style="margin-top:6cqw;font-size:1.95cqw;color:#98a4b3;font-family:Arial,sans-serif;text-align:center">Your resume will appear here as you type.</p>';
+      if (!hasContent(d)) s += '<p style="margin-top:6cqw;font-size:1.95cqw;color:#98a4b3;font-family:Arial,sans-serif;text-align:center">Your resume will appear here as you type.</p>';
       return s + '</div>';
     }
-    function sheetMinimal() {
-      var A = state.accent;
+    function sheetMinimal(d) {
+      var A = d.accent;
       var s = '<div style="background:#ffffff;color:#14181d;font-family:Arial,Helvetica,sans-serif;width:100%;height:100%;box-sizing:border-box;padding:6.5cqw 7cqw">';
-      s += '<div style="font-size:4.4cqw;line-height:1.15;font-weight:700;letter-spacing:-0.01em">' + (state.name.trim() ? esc(state.name) : '<span style="color:#a7b0ba">Your Name</span>') + '</div>';
-      if (state.title.trim()) s += '<div style="font-size:2.05cqw;color:#4a5560;margin-top:1.1cqw">' + esc(state.title) + '</div>';
-      var cp = contactParts();
+      s += '<div style="font-size:4.4cqw;line-height:1.15;font-weight:700;letter-spacing:-0.01em">' + (d.name.trim() ? esc(d.name) : '<span style="color:#a7b0ba">Your Name</span>') + '</div>';
+      if (d.title.trim()) s += '<div style="font-size:2.05cqw;color:#4a5560;margin-top:1.1cqw">' + esc(d.title) + '</div>';
+      var cp = contactParts(d);
       s += '<div style="font-size:1.8cqw;color:#55606b;padding:2.2cqw 0 2.6cqw;border-bottom:0.3cqw solid ' + A + '">' + (cp.length ? cp.map(esc).join('&nbsp;&nbsp;·&nbsp;&nbsp;') : '&nbsp;') + '</div>';
       function head(t) { return '<div style="font-size:1.95cqw;letter-spacing:0.22em;text-transform:uppercase;font-weight:700;color:#14181d;border-bottom:0.14cqw solid #e2e6ea;padding-bottom:0.8cqw;margin:4.2cqw 0 2.1cqw">' + t + '</div>'; }
-      if (state.summary.trim()) s += head('Profile') + '<p style="margin:0;font-size:1.95cqw;line-height:1.6;color:#232a31">' + esc(state.summary).replace(/\n/g, '<br>') + '</p>';
-      var exps = state.exp.filter(expFilled);
+      if (d.summary.trim()) s += head('Profile') + '<p style="margin:0;font-size:1.95cqw;line-height:1.6;color:#232a31">' + esc(d.summary).replace(/\n/g, '<br>') + '</p>';
+      var exps = d.exp.filter(expFilled);
       if (exps.length) {
         s += head('Experience');
         exps.forEach(function (e) {
@@ -1941,7 +1944,7 @@ function textDiff(a, b, opts) {
           s += descHTML(e.desc, '#232a31') + '</div>';
         });
       }
-      var edus = state.edu.filter(eduFilled);
+      var edus = d.edu.filter(eduFilled);
       if (edus.length) {
         s += head('Education');
         edus.forEach(function (e) {
@@ -1950,21 +1953,22 @@ function textDiff(a, b, opts) {
           s += descHTML(e.desc, '#232a31') + '</div>';
         });
       }
-      var sk = listOf(state.skills);
+      var sk = listOf(d.skills);
       if (sk.length) s += head('Skills') + '<p style="margin:0;font-size:1.95cqw;line-height:1.65;color:#232a31">' + sk.map(esc).join(', ') + '</p>';
-      var lg = listOf(state.langs);
+      var lg = listOf(d.langs);
       if (lg.length) s += head('Languages') + '<p style="margin:0;font-size:1.95cqw;line-height:1.65;color:#232a31">' + lg.map(esc).join(', ') + '</p>';
-      if (!hasContent()) s += '<p style="margin-top:6cqw;font-size:1.95cqw;color:#a7b0ba;text-align:center">Your resume will appear here as you type.</p>';
+      if (!hasContent(d)) s += '<p style="margin-top:6cqw;font-size:1.95cqw;color:#a7b0ba;text-align:center">Your resume will appear here as you type.</p>';
       return s + '</div>';
     }
-    function sheetModern() {
-      var A = state.accent;
+    function sheetModern(d) {
+      var A = d.accent;
       var s = '<div style="background:#ffffff;color:#1c2733;font-family:\'Segoe UI\',Arial,sans-serif;width:100%;height:100%;box-sizing:border-box;display:flex">';
-      var cp = contactParts();
-      var sk = listOf(state.skills);
-      var lg = listOf(state.langs);
+      var cp = contactParts(d);
+      var sk = listOf(d.skills);
+      var lg = listOf(d.langs);
       s += '<div style="width:30%;background:' + A + ';color:#ffffff;padding:6cqw 3.4cqw;box-sizing:border-box">';
       function sideHead(t, first) { return '<div style="font-size:1.95cqw;letter-spacing:0.16em;text-transform:uppercase;font-weight:700;border-bottom:0.25cqw solid rgba(255,255,255,0.45);padding-bottom:0.9cqw;margin:' + (first ? '0' : '4.6cqw') + ' 0 2.1cqw">' + t + '</div>'; }
+      if (d.photo) s += '<img src="' + esc(d.photo) + '" alt="" style="width:15cqw;height:15cqw;border-radius:50%;object-fit:cover;display:block;margin:0 auto 3.6cqw;border:0.5cqw solid rgba(255,255,255,0.55)">';
       s += sideHead('Contact', true);
       if (cp.length) cp.forEach(function (p) { s += '<div style="font-size:1.78cqw;line-height:1.5;margin-bottom:1.1cqw;overflow-wrap:anywhere">' + esc(p) + '</div>'; });
       else s += '<div style="font-size:1.78cqw;color:rgba(255,255,255,0.6)">Your details will appear here.</div>';
@@ -1979,11 +1983,11 @@ function textDiff(a, b, opts) {
       }
       s += '</div>';
       s += '<div style="flex:1;padding:6cqw 5.2cqw;box-sizing:border-box;min-width:0">';
-      s += '<div style="font-size:4.1cqw;line-height:1.15;font-weight:700;color:#152030">' + (state.name.trim() ? esc(state.name) : '<span style="color:#a7b0ba">Your Name</span>') + '</div>';
-      if (state.title.trim()) s += '<div style="font-size:2.1cqw;color:' + A + ';margin-top:1.1cqw;font-weight:600">' + esc(state.title) + '</div>';
+      s += '<div style="font-size:4.1cqw;line-height:1.15;font-weight:700;color:#152030">' + (d.name.trim() ? esc(d.name) : '<span style="color:#a7b0ba">Your Name</span>') + '</div>';
+      if (d.title.trim()) s += '<div style="font-size:2.1cqw;color:' + A + ';margin-top:1.1cqw;font-weight:600">' + esc(d.title) + '</div>';
       function head(t) { return '<div style="font-size:2.05cqw;letter-spacing:0.14em;text-transform:uppercase;font-weight:700;color:' + A + ';border-bottom:0.28cqw solid ' + A + ';padding-bottom:0.8cqw;margin:4.2cqw 0 2.1cqw">' + t + '</div>'; }
-      if (state.summary.trim()) s += head('Profile') + '<p style="margin:0;font-size:1.95cqw;line-height:1.6">' + esc(state.summary).replace(/\n/g, '<br>') + '</p>';
-      var exps = state.exp.filter(expFilled);
+      if (d.summary.trim()) s += head('Profile') + '<p style="margin:0;font-size:1.95cqw;line-height:1.6">' + esc(d.summary).replace(/\n/g, '<br>') + '</p>';
+      var exps = d.exp.filter(expFilled);
       if (exps.length) {
         s += head('Experience');
         exps.forEach(function (e) {
@@ -1992,7 +1996,7 @@ function textDiff(a, b, opts) {
           s += descHTML(e.desc, '#2a3644') + '</div>';
         });
       }
-      var edus = state.edu.filter(eduFilled);
+      var edus = d.edu.filter(eduFilled);
       if (edus.length) {
         s += head('Education');
         edus.forEach(function (e) {
@@ -2001,10 +2005,42 @@ function textDiff(a, b, opts) {
           s += descHTML(e.desc, '#2a3644') + '</div>';
         });
       }
-      if (!hasContent()) s += '<p style="margin-top:6cqw;font-size:1.95cqw;color:#98a4b3;text-align:center">Your resume will appear here as you type.</p>';
+      if (!hasContent(d)) s += '<p style="margin-top:6cqw;font-size:1.95cqw;color:#98a4b3;text-align:center">Your resume will appear here as you type.</p>';
       return s + '</div></div>';
     }
-    function sheetHTML() { return state.template === 'minimal' ? sheetMinimal() : state.template === 'modern' ? sheetModern() : sheetExecutive(); }
+    function sheetHTML(d) { return d.template === 'minimal' ? sheetMinimal(d) : d.template === 'modern' ? sheetModern(d) : sheetExecutive(d); }
+
+    /* ----- sample library (every person below is fictional) ----- */
+    var SAMPLES = [
+      { job: 'Sales Executive', accent: '#0f2a52', data: { name: 'Mohammed Rizwan', title: 'Sales Executive', email: 'mohammed.rizwan@example.com', phone: '+971 5X XXX XXXX', location: 'Dubai, UAE', web: '', summary: 'Energetic sales executive with 5 years of B2B and retail sales experience in the UAE. Consistently exceeded monthly targets by building repeat business with corporate clients and following up every lead the same day.', skills: 'B2B Sales, Negotiation, CRM (Salesforce), Lead Generation, Client Retention, MS Excel, Cold Calling, Quotation Preparation', langs: 'English, Arabic, Hindi', exp: [ { role: 'Sales Executive', company: 'Gulf Star Trading LLC, Dubai', start: 'Mar 2022', end: 'Present', desc: 'Exceeded monthly sales target by an average of 18% over two years\nGrew the corporate client base from 40 to 95 accounts\nPrepared quotations and followed up leads within 24 hours' }, { role: 'Sales Representative', company: 'City Electronics, Sharjah', start: 'Jun 2020', end: 'Feb 2022', desc: 'Sold home appliances and electronics to walk-in and phone customers\nHandled billing, delivery scheduling and after-sales follow-up' } ], edu: [ { qual: 'BBA \u2014 Marketing', inst: 'University of Kerala', year: '2020', desc: '' } ] } },
+      { job: 'Driver', accent: '#1e6b3a', data: { name: 'Rajesh Kumar', title: 'Light Vehicle Driver', email: 'rajesh.kumar@example.com', phone: '+971 5X XXX XXX XXXX', location: 'Abu Dhabi, UAE', web: '', summary: 'Reliable light vehicle driver with 8 years of driving experience across the UAE and a clean record. Holds a valid UAE driving licence (Category 3) and knows all major routes in Abu Dhabi, Dubai and Sharjah.', skills: 'UAE Driving Licence (Cat. 3), Route Planning, Google Maps & GPS, Vehicle Inspection, Safe Driving, Time Management, Delivery Documentation', langs: 'English, Hindi, Malayalam', exp: [ { role: 'Company Driver', company: 'Al Noor Facilities Management, Abu Dhabi', start: 'Jan 2021', end: 'Present', desc: 'Transport staff and documents between 6 company sites daily\nKeep the vehicle clean, fuelled and serviced on schedule\nZero accidents or fines in 4 years' }, { role: 'Delivery Driver', company: 'Quick Cart Logistics, Dubai', start: 'Apr 2018', end: 'Dec 2020', desc: 'Completed 40\u201360 parcel deliveries per day across Dubai\nCollected cash on delivery and reconciled payments daily' } ], edu: [ { qual: 'Higher Secondary Certificate', inst: 'Govt. Higher Secondary School, Palakkad', year: '2015', desc: '' } ] } },
+      { job: 'Nurse', accent: '#0e7c86', data: { name: 'Priya Nair', title: 'Registered Nurse', email: 'priya.nair@example.com', phone: '+971 5X XXX XXXX', location: 'Dubai, UAE', web: '', summary: 'Compassionate registered nurse with 6 years of experience in medical-surgical and emergency wards. DHA licensed, calm under pressure, and known for clear communication with patients and families.', skills: 'Patient Assessment, IV Cannulation, Medication Administration, Wound Care, Infection Control, EMR Documentation, BLS & ACLS, Triage', langs: 'English, Malayalam, Hindi, Arabic (basic)', exp: [ { role: 'Staff Nurse \u2014 Medical Ward', company: 'MediCare Hospital, Dubai', start: 'Feb 2022', end: 'Present', desc: 'Care for up to 8 patients per shift on a 30-bed medical ward\nAdminister medication and IV therapy following the five rights\nTrain and mentor 4 junior nurses and nursing students' }, { role: 'Staff Nurse \u2014 Emergency', company: 'City General Hospital, Kochi', start: 'Jul 2019', end: 'Jan 2022', desc: 'Triaged emergency patients and assisted in resuscitation\nMonitored critical patients and reported changes promptly' } ], edu: [ { qual: 'B.Sc Nursing', inst: 'Rajiv Gandhi University of Health Sciences', year: '2019', desc: '' }, { qual: 'DHA Licence \u2014 Registered Nurse', inst: 'Dubai Health Authority', year: '2022', desc: '' } ] } },
+      { job: 'Caregiver', accent: '#7a1f2b', data: { name: 'Maria Clara Santos', title: 'Caregiver / Home Care Assistant', email: 'maria.santos@example.com', phone: '+971 5X XXX XXXX', location: 'Sharjah, UAE', web: '', summary: 'Warm and patient caregiver with 4 years of experience supporting elderly clients and people of determination at home. Trained in first aid, safe mobility assistance and dementia care.', skills: 'Elderly Care, Personal Care & Hygiene, Mobility Assistance, Medication Reminders, Meal Preparation, Dementia Care, First Aid, Vital Signs Monitoring', langs: 'English, Tagalog, Arabic (basic)', exp: [ { role: 'Home Caregiver', company: 'Private Family, Sharjah', start: 'May 2022', end: 'Present', desc: 'Provide daily care for an elderly client with limited mobility\nAssist with bathing, dressing, meals and medication reminders\nAccompany the client to hospital appointments and walks' }, { role: 'Caregiver', company: 'Sunshine Home Care, Manila', start: 'Jan 2020', end: 'Apr 2022', desc: 'Cared for 3 elderly clients on rotating shifts\nRecorded vital signs and reported changes to the family nurse' } ], edu: [ { qual: 'Caregiving NC II Certificate', inst: 'TESDA, Philippines', year: '2019', desc: '' }, { qual: 'First Aid & CPR Certificate', inst: 'Philippine Red Cross', year: '2020', desc: '' } ] } },
+      { job: 'Software Developer', accent: '#5b2a86', data: { name: 'Arjun Mehta', title: 'Full-Stack Software Developer', email: 'arjun.mehta@example.com', phone: '+91 98XXX XXXXX', location: 'Bengaluru, India', web: 'github.com/arjunmehta-sample', summary: 'Full-stack developer with 4 years of experience building web applications with React, Node.js and PostgreSQL. Shipped products used by 50,000+ users and enjoy turning business requirements into clean, tested code.', skills: 'JavaScript, TypeScript, React, Node.js, PostgreSQL, REST APIs, Git, Docker, AWS, Unit Testing', langs: 'English, Hindi', exp: [ { role: 'Software Developer', company: 'TechNest Solutions, Bengaluru', start: 'Jun 2022', end: 'Present', desc: 'Built a customer portal in React and Node.js serving 50,000 users\nCut page load time by 45% through caching and query optimisation\nMentor 2 junior developers and review pull requests daily' }, { role: 'Junior Developer', company: 'WebCraft Studio, Pune', start: 'Jul 2021', end: 'May 2022', desc: 'Developed responsive websites and REST API integrations\nFixed bugs and wrote unit tests, raising coverage to 80%' } ], edu: [ { qual: 'B.E. \u2014 Computer Science', inst: 'Visvesvaraya Technological University', year: '2021', desc: '' } ] } },
+      { job: 'Data Entry Operator', accent: '#8a6d1f', data: { name: 'Fatima Zahra', title: 'Data Entry Operator', email: 'fatima.zahra@example.com', phone: '+971 5X XXX XXXX', location: 'Dubai, UAE', web: '', summary: 'Fast and accurate data entry operator with a typing speed of 55 WPM and 3 years of experience in logistics and retail data processing. Trusted with confidential records and high-volume daily targets.', skills: 'Typing 55 WPM, MS Excel (VLOOKUP, Pivot Tables), Data Verification, ERP Data Entry, Document Scanning, Record Management, Attention to Detail', langs: 'English, Arabic, Urdu', exp: [ { role: 'Data Entry Operator', company: 'Swiftline Logistics, Dubai', start: 'Feb 2023', end: 'Present', desc: 'Process 300+ shipment records daily with 99.8% accuracy\nVerify invoices against purchase orders and flag mismatches\nMaintain the customer database and clean duplicate records' }, { role: 'Data Entry Clerk', company: 'Retail Point LLC, Dubai', start: 'Jan 2021', end: 'Jan 2023', desc: 'Entered stock, sales and supplier data into the ERP system\nPrepared daily sales reports for the store manager' } ], edu: [ { qual: 'Diploma in Computer Applications', inst: 'National Institute of Technology, Lahore', year: '2020', desc: '' } ] } },
+      { job: 'Accountant', accent: '#0f2a52', data: { name: 'Ahmed Hassan', title: 'Accountant', email: 'ahmed.hassan@example.com', phone: '+971 5X XXX XXXX', location: 'Dubai, UAE', web: '', summary: 'Detail-oriented accountant with 6 years of experience in accounts payable/receivable, VAT filing and payroll for trading and contracting companies in the UAE. Advanced user of Tally Prime, QuickBooks and Excel.', skills: 'Accounts Payable & Receivable, VAT Filing (UAE), Tally Prime, QuickBooks, Bank Reconciliation, Payroll (WPS), Financial Reporting, MS Excel', langs: 'English, Arabic, Hindi', exp: [ { role: 'Accountant', company: 'Al Safa Building Materials Trading, Dubai', start: 'Apr 2021', end: 'Present', desc: 'Manage full accounts for a company with AED 12M annual turnover\nFile quarterly VAT returns with zero penalties to date\nProcess monthly payroll for 45 staff through WPS' }, { role: 'Assistant Accountant', company: 'Nile Textiles, Cairo', start: 'Jun 2019', end: 'Mar 2021', desc: 'Recorded daily transactions and supplier invoices\nAssisted with month-end closing and audit preparation' } ], edu: [ { qual: 'B.Com \u2014 Accounting & Finance', inst: 'Cairo University', year: '2019', desc: '' }, { qual: 'ACCA (Part-Qualified)', inst: 'ACCA', year: '2023', desc: '' } ] } },
+      { job: 'Chef', accent: '#7a1f2b', data: { name: 'Suresh Thapa', title: 'Chef de Partie', email: 'suresh.thapa@example.com', phone: '+971 5X XXX XXXX', location: 'Dubai, UAE', web: '', summary: 'Passionate chef de partie with 7 years of experience in hotel and restaurant kitchens across the Gulf. Specialised in continental and tandoor sections, with strong HACCP knowledge and a calm hand during busy services.', skills: 'Continental Cuisine, Tandoor & Grill, HACCP & Food Safety, Menu Planning, Stock Control, Kitchen Team Training, Plating & Presentation', langs: 'English, Hindi, Nepali', exp: [ { role: 'Chef de Partie', company: 'The Palm Grove Hotel, Dubai', start: 'Mar 2022', end: 'Present', desc: 'Run the grill section for a 180-cover restaurant\nTrain and supervise 3 commis chefs\nReduced section food waste by 20% through better prep planning' }, { role: 'Commis Chef', company: 'Spice Route Restaurant, Doha', start: 'Aug 2019', end: 'Feb 2022', desc: 'Prepared tandoor breads, kebabs and curries to order\nMaintained hygiene records and cleaning schedules' } ], edu: [ { qual: 'Diploma in Culinary Arts', inst: 'Kathmandu Culinary Institute', year: '2018', desc: '' }, { qual: 'Food Safety Level 3 (HACCP)', inst: 'Dubai Municipality Approved Trainer', year: '2022', desc: '' } ] } },
+      { job: 'Waiter', accent: '#0e7c86', data: { name: 'John Mwangi', title: 'Waiter / Food & Beverage Server', email: 'john.mwangi@example.com', phone: '+971 5X XXX XXXX', location: 'Abu Dhabi, UAE', web: '', summary: 'Friendly and attentive waiter with 4 years of experience in hotels and casual dining. Known for remembering regular guests, handling busy sections smoothly and keeping service standards high.', skills: 'Guest Service, Order Taking (POS), Food & Beverage Knowledge, Upselling, Table Setup, Cash & Card Handling, Complaint Handling', langs: 'English, Swahili, Arabic (basic)', exp: [ { role: 'Waiter', company: 'Sahara Sands Hotel, Abu Dhabi', start: 'Jan 2023', end: 'Present', desc: 'Serve a section of 8 tables in an all-day dining restaurant\nAchieved 95%+ guest satisfaction scores for 6 straight months\nTrain new waiters on service sequence and POS use' }, { role: 'Waiter', company: 'Savanna Grill, Nairobi', start: 'Jun 2021', end: 'Dec 2022', desc: 'Took orders, served food and processed payments\nAssisted with banquets and events for up to 200 guests' } ], edu: [ { qual: 'Certificate in Food & Beverage Service', inst: 'Kenya Utalii College', year: '2021', desc: '' } ] } },
+      { job: 'Teacher', accent: '#1e6b3a', data: { name: 'Sarah Thomas', title: 'Primary School Teacher', email: 'sarah.thomas@example.com', phone: '+971 5X XXX XXXX', location: 'Sharjah, UAE', web: '', summary: 'Dedicated primary teacher with 6 years of experience in British-curriculum schools. Create engaging, inclusive lessons and build strong relationships with students and parents.', skills: 'Lesson Planning, Classroom Management, Phonics & Literacy, Differentiated Learning, Student Assessment, Parent Communication, Smart Board & EdTech', langs: 'English, Malayalam, Hindi', exp: [ { role: 'Class Teacher \u2014 Year 3', company: 'Bright Future School, Sharjah', start: 'Sep 2021', end: 'Present', desc: 'Teach a class of 26 students across English, maths and science\nRaised average reading levels by 1.5 bands in one academic year\nLead the school\u2019s reading club and annual book fair' }, { role: 'Assistant Teacher', company: 'Little Scholars School, Kochi', start: 'Jun 2019', end: 'Aug 2021', desc: 'Supported lead teachers in KG and primary classes\nPrepared teaching aids and supervised activities' } ], edu: [ { qual: 'B.Ed \u2014 Bachelor of Education', inst: 'Mahatma Gandhi University', year: '2019', desc: '' }, { qual: 'B.A. \u2014 English Literature', inst: 'Mahatma Gandhi University', year: '2017', desc: '' } ] } },
+      { job: 'Mechanical Engineer (MEP)', accent: '#0f2a52', data: { name: 'Imran Sheikh', title: 'Mechanical Engineer \u2014 MEP', email: 'imran.sheikh@example.com', phone: '+971 5X XXX XXXX', location: 'Dubai, UAE', web: '', summary: 'Mechanical engineer with 6 years of MEP experience on residential and commercial projects in the UAE. Skilled in HVAC design review, site supervision and coordination with consultants and authorities.', skills: 'HVAC Systems, Plumbing & Drainage, AutoCAD, Revit MEP (basic), Site Supervision, Material Submittals, DEWA & Civil Defence Approvals, Quantity Take-Off', langs: 'English, Urdu, Hindi, Arabic (basic)', exp: [ { role: 'Mechanical Engineer (MEP)', company: 'BuildRight Contracting LLC, Dubai', start: 'Feb 2021', end: 'Present', desc: 'Supervise MEP works on two G+12 residential projects\nReview shop drawings and material submittals for consultant approval\nCoordinate with electrical and civil teams to avoid clashes' }, { role: 'Site Engineer', company: 'PakBuild Engineers, Lahore', start: 'Jul 2019', end: 'Jan 2021', desc: 'Supervised plumbing and firefighting installation on site\nPrepared daily progress reports and measurement sheets' } ], edu: [ { qual: 'B.Sc \u2014 Mechanical Engineering', inst: 'University of Engineering & Technology, Lahore', year: '2019', desc: '' } ] } },
+      { job: 'Electrician', accent: '#8a6d1f', data: { name: 'Deepak Sharma', title: 'Electrician', email: 'deepak.sharma@example.com', phone: '+971 5X XXX XXXX', location: 'Dubai, UAE', web: '', summary: 'Skilled electrician with 7 years of experience in building wiring, DB dressing, fault finding and maintenance for residential and commercial projects. Works safely to DEWA standards and reads drawings confidently.', skills: 'Building Wiring, DB Dressing & Termination, Fault Finding, Cable Laying & Glanding, Lighting Installation, Preventive Maintenance, Drawing Reading, Safety Compliance', langs: 'English, Hindi, Nepali', exp: [ { role: 'Electrician', company: 'VoltEdge Electromechanical, Dubai', start: 'Apr 2020', end: 'Present', desc: 'Install wiring, DBs and lighting on villa and warehouse projects\nLocate and repair faults in existing installations\nTest circuits and complete handover checklists' }, { role: 'Electrician Helper', company: 'Sharma Electrical Works, Kathmandu', start: 'Jun 2018', end: 'Mar 2020', desc: 'Assisted senior electricians with conduit and wiring work\nHandled tools, materials and site housekeeping' } ], edu: [ { qual: 'ITI \u2014 Electrician Trade', inst: 'Industrial Training Institute, Delhi', year: '2018', desc: '' } ] } },
+      { job: 'Plumber', accent: '#0e7c86', data: { name: 'Nimal Perera', title: 'Plumber', email: 'nimal.perera@example.com', phone: '+971 5X XXX XXXX', location: 'Dubai, UAE', web: '', summary: 'Experienced plumber with 6 years in new installations and maintenance for towers, villas and hotels. Expert in PPR, PVC and copper piping, water heaters and drainage systems.', skills: 'PPR & PVC Piping, Water Heater Installation, Drainage Systems, Leak Detection & Repair, Sanitary Fitting, Pressure Testing, Pump Installation', langs: 'English, Sinhala, Hindi (basic)', exp: [ { role: 'Plumber', company: 'AquaFix Maintenance LLC, Dubai', start: 'Jan 2022', end: 'Present', desc: 'Complete plumbing repairs and installations across 40+ properties\nRespond to emergency leaks within agreed response times\nSupervise 2 plumbing helpers on larger jobs' }, { role: 'Plumber', company: 'Colombo Builders, Sri Lanka', start: 'Mar 2019', end: 'Dec 2021', desc: 'Installed water supply and drainage on new housing projects\nFitted sanitary ware and tested all lines before handover' } ], edu: [ { qual: 'NVQ Level 4 \u2014 Plumbing', inst: 'Vocational Training Authority, Sri Lanka', year: '2019', desc: '' } ] } },
+      { job: 'Welder', accent: '#7a1f2b', data: { name: 'Vikram Singh', title: 'Welder / Fabricator', email: 'vikram.singh@example.com', phone: '+971 5X XXX XXXX', location: 'Sharjah, UAE', web: '', summary: 'Certified welder and fabricator with 8 years of experience in MIG, TIG and arc welding for structural steel, gates, tanks and industrial fabrication. Reads fabrication drawings and delivers clean, strong joints.', skills: 'MIG Welding, TIG Welding, Arc Welding, Steel Fabrication, Drawing Reading, Grinding & Finishing, Measurement & Marking, Workshop Safety', langs: 'English, Hindi, Punjabi', exp: [ { role: 'Welder / Fabricator', company: 'SteelCraft Fabrication, Sharjah', start: 'Feb 2020', end: 'Present', desc: 'Fabricate and weld gates, railings, tanks and steel structures\nTIG weld stainless steel for food-industry clients\nTrain 2 junior welders and check their work' }, { role: 'Welder', company: 'Singh Engineering Works, Ludhiana', start: 'May 2017', end: 'Jan 2020', desc: 'Welded agricultural machinery parts and repairs\nOperated cutting, drilling and grinding machines' } ], edu: [ { qual: 'ITI \u2014 Welder Trade', inst: 'Industrial Training Institute, Ludhiana', year: '2017', desc: '' } ] } },
+      { job: 'Receptionist', accent: '#5b2a86', data: { name: 'Grace Achieng', title: 'Receptionist / Front Desk Officer', email: 'grace.achieng@example.com', phone: '+971 5X XXX XXXX', location: 'Dubai, UAE', web: '', summary: 'Polished and organised receptionist with 4 years of front-desk experience in clinics and corporate offices. The friendly first point of contact who keeps appointments, calls and visitors running smoothly.', skills: 'Front Desk Operations, Appointment Scheduling, Phone & Email Handling, Visitor Management, MS Office, Records & Filing, Customer Service', langs: 'English, Swahili, Arabic (basic)', exp: [ { role: 'Receptionist', company: 'SmileCare Dental Clinic, Dubai', start: 'Mar 2022', end: 'Present', desc: 'Manage appointments for 5 doctors and greet 60+ patients daily\nAnswer calls, confirm bookings and reduce no-shows by 25%\nHandle billing support and insurance paperwork' }, { role: 'Front Desk Assistant', company: 'Ridgeview Business Centre, Nairobi', start: 'Jan 2021', end: 'Feb 2022', desc: 'Received visitors and managed meeting room bookings\nSorted mail and maintained office supplies' } ], edu: [ { qual: 'Diploma in Business Administration', inst: 'Nairobi Institute of Business Studies', year: '2020', desc: '' } ] } },
+      { job: 'Office Administrator', accent: '#0f2a52', data: { name: 'Kavitha Reddy', title: 'Office Administrator', email: 'kavitha.reddy@example.com', phone: '+971 5X XXX XXXX', location: 'Dubai, UAE', web: '', summary: 'Efficient office administrator with 5 years of experience keeping busy offices organised \u2014 documentation, travel, supplies, meetings and management support, all handled calmly and on time.', skills: 'Office Management, Documentation & Filing, Travel & Visa Arrangements, Meeting Coordination, MS Office & Google Workspace, Vendor Coordination, Petty Cash, HR Support', langs: 'English, Telugu, Hindi', exp: [ { role: 'Office Administrator', company: 'TransGulf Trading LLC, Dubai', start: 'Jun 2021', end: 'Present', desc: 'Run day-to-day administration for an office of 35 staff\nArrange travel, visas and hotel bookings for the sales team\nNegotiated supplier contracts, saving 12% on office costs' }, { role: 'Admin Assistant', company: 'Hyderabad Logistics Pvt Ltd', start: 'Aug 2019', end: 'May 2021', desc: 'Maintained records, invoices and correspondence\nSupported the HR team with onboarding documents' } ], edu: [ { qual: 'B.Com \u2014 Computer Applications', inst: 'Osmania University', year: '2019', desc: '' } ] } },
+      { job: 'HR Assistant', accent: '#1e6b3a', data: { name: 'Anjali Menon', title: 'HR Assistant', email: 'anjali.menon@example.com', phone: '+971 5X XXX XXXX', location: 'Abu Dhabi, UAE', web: '', summary: 'People-focused HR assistant with 3 years of experience in recruitment support, onboarding, attendance and employee records for a 200-staff company. Discreet, organised and approachable.', skills: 'Recruitment Support, Onboarding, Attendance & Leave Records, Payroll Support, Employee Files, HR Letters, MS Excel, Interview Scheduling', langs: 'English, Malayalam, Hindi', exp: [ { role: 'HR Assistant', company: 'Falcon Retail Group, Abu Dhabi', start: 'Apr 2022', end: 'Present', desc: 'Coordinate interviews and onboarding for 15+ hires per quarter\nMaintain attendance, leave and personnel files for 200 staff\nPrepare offer letters, NOCs and salary certificates' }, { role: 'HR Intern', company: 'PeopleFirst Consultants, Kochi', start: 'Jan 2021', end: 'Mar 2022', desc: 'Screened CVs and scheduled candidate interviews\nUpdated the recruitment tracker and candidate database' } ], edu: [ { qual: 'MBA \u2014 Human Resource Management', inst: 'Mahatma Gandhi University', year: '2021', desc: '' } ] } },
+      { job: 'Marketing Executive', accent: '#5b2a86', data: { name: 'Omar Farouk', title: 'Marketing Executive', email: 'omar.farouk@example.com', phone: '+971 5X XXX XXXX', location: 'Dubai, UAE', web: '', summary: 'Results-driven marketing executive with 4 years of experience in digital campaigns, social media and events for retail and F&B brands. Doubled social engagement for my last employer within a year.', skills: 'Social Media Marketing, Content Planning, Meta & Google Ads, Email Campaigns, Event Coordination, Canva & CapCut, Analytics & Reporting, Copywriting', langs: 'English, Arabic', exp: [ { role: 'Marketing Executive', company: 'TasteBuds Restaurants Group, Dubai', start: 'Feb 2022', end: 'Present', desc: 'Plan and run monthly campaigns for 6 restaurant outlets\nGrew Instagram following from 8k to 21k in one year\nManage a monthly ads budget of AED 15,000 with 4.2x ROAS' }, { role: 'Marketing Assistant', company: 'Cairo Retail Co.', start: 'Jun 2020', end: 'Jan 2022', desc: 'Created social content and scheduled posts\nAssisted with in-store promotions and events' } ], edu: [ { qual: 'BBA \u2014 Marketing', inst: 'Ain Shams University', year: '2020', desc: '' } ] } },
+      { job: 'Graphic Designer', accent: '#7a1f2b', data: { name: 'Hana Kim', title: 'Graphic Designer', email: 'hana.kim@example.com', phone: '+82 1X XXXX XXXX', location: 'Seoul, South Korea', web: 'hanakim-design.example.com', summary: 'Creative graphic designer with 5 years of experience in branding, social media design and print. I turn brief ideas into clean, memorable visuals that match the brand every time.', skills: 'Adobe Photoshop, Illustrator, InDesign, Figma, Brand Identity, Social Media Design, Print Design, Typography, Photo Retouching', langs: 'English, Korean', exp: [ { role: 'Graphic Designer', company: 'Studio Mono, Seoul', start: 'Mar 2021', end: 'Present', desc: 'Design brand identities and packaging for 30+ clients\nCreate monthly social content sets for 8 retained brands\nPrepare print-ready files and check press proofs' }, { role: 'Junior Designer', company: 'PrintHouse, Busan', start: 'Jul 2019', end: 'Feb 2021', desc: 'Designed flyers, menus and business stationery\nRetouched product photos for e-commerce listings' } ], edu: [ { qual: 'B.F.A. \u2014 Visual Design', inst: 'Hongik University', year: '2019', desc: '' } ] } },
+      { job: 'Delivery Rider', accent: '#8a6d1f', data: { name: 'Usman Ali', title: 'Delivery Rider', email: 'usman.ali@example.com', phone: '+971 5X XXX XXXX', location: 'Dubai, UAE', web: '', summary: 'Fast, careful delivery rider with 3 years of experience in food and parcel delivery across Dubai. Valid UAE motorcycle licence, excellent knowledge of Dubai areas, and a strong on-time record.', skills: 'UAE Motorcycle Licence, Route Knowledge (Dubai), Food Handling Hygiene, Delivery Apps (Talabat, Deliveroo), Cash Handling, Customer Service, Bike Maintenance Basics', langs: 'English, Urdu, Hindi, Arabic (basic)', exp: [ { role: 'Delivery Rider', company: 'CloudKitchen Foods, Dubai', start: 'Jan 2023', end: 'Present', desc: 'Complete 45\u201355 deliveries per day with a 98% on-time rate\nKeep food sealed, hot and handled hygienically\nMaintain a 4.9 customer rating over 2,000+ orders' }, { role: 'Bike Rider', company: 'Lahore Courier Services', start: 'Mar 2021', end: 'Dec 2022', desc: 'Delivered documents and parcels across the city\nCollected payments and returned signed receipts daily' } ], edu: [ { qual: 'Matriculation', inst: 'Board of Intermediate & Secondary Education, Lahore', year: '2019', desc: '' } ] } },
+      { job: 'Security Guard', accent: '#0f2a52', data: { name: 'Peter D\u2019Souza', title: 'Security Guard', email: 'peter.dsouza@example.com', phone: '+971 5X XXX XXXX', location: 'Dubai, UAE', web: '', summary: 'Vigilant and professional security guard with 6 years of experience in residential towers, malls and events. SIRA licensed, trained in access control, patrolling and emergency response.', skills: 'Access Control, CCTV Monitoring, Patrolling, Incident Reporting, Crowd Management, Fire Safety & Evacuation, First Aid, Customer Assistance', langs: 'English, Hindi, Konkani', exp: [ { role: 'Security Guard', company: 'Shield Security Services, Dubai', start: 'May 2021', end: 'Present', desc: 'Guard a 40-storey residential tower, days and nights\nMonitor CCTV and control vehicle and visitor access\nWrite clear incident reports and hand over between shifts' }, { role: 'Security Guard', company: 'Goa Mall Security, India', start: 'Feb 2019', end: 'Apr 2021', desc: 'Patrolled mall floors and parking areas\nAssisted lost guests and handled shoplifting incidents calmly' } ], edu: [ { qual: 'Higher Secondary Certificate', inst: 'Goa Board of Secondary Education', year: '2016', desc: '' }, { qual: 'SIRA Licence \u2014 Security Guard', inst: 'Security Industry Regulatory Agency, Dubai', year: '2021', desc: '' } ] } },
+      { job: 'Housekeeping Attendant', accent: '#0e7c86', data: { name: 'Sunita Gurung', title: 'Housekeeping Attendant', email: 'sunita.gurung@example.com', phone: '+971 5X XXX XXXX', location: 'Dubai, UAE', web: '', summary: 'Hardworking housekeeping attendant with 4 years of experience in 4-star and 5-star hotels. Fast, thorough and proud of spotless rooms and happy guests.', skills: 'Room Cleaning & Turndown, Bathroom Sanitisation, Linen & Laundry Handling, Chemical Safety, Guest Requests, Lost & Found Procedure, Time Management', langs: 'English, Nepali, Hindi', exp: [ { role: 'Housekeeping Attendant', company: 'The Palm Grove Hotel, Dubai', start: 'Feb 2022', end: 'Present', desc: 'Clean and prepare 14\u201316 guest rooms per shift to brand standard\nPass supervisor inspections with an average score of 96%\nRespond quickly and politely to guest requests' }, { role: 'Room Attendant', company: 'Himalaya View Hotel, Pokhara', start: 'Jan 2020', end: 'Jan 2022', desc: 'Cleaned guest rooms, corridors and public areas\nReported maintenance issues to the engineering team' } ], edu: [ { qual: 'Certificate in Housekeeping', inst: 'Nepal Tourism & Hotel Management Academy', year: '2019', desc: '' } ] } },
+      { job: 'Pharmacist', accent: '#1e6b3a', data: { name: 'Dr. Layla Haddad', title: 'Pharmacist', email: 'layla.haddad@example.com', phone: '+971 5X XXX XXXX', location: 'Abu Dhabi, UAE', web: '', summary: 'Licensed pharmacist with 5 years of community and hospital pharmacy experience. Accurate dispensing, patient counselling and insurance processing, with a genuine interest in patient wellbeing.', skills: 'Prescription Dispensing, Patient Counselling, Drug Interaction Checks, Insurance Processing, Inventory & Expiry Control, Controlled Medicines Register, Pharmacy Software', langs: 'English, Arabic', exp: [ { role: 'Pharmacist', company: 'WellCare Pharmacy, Abu Dhabi', start: 'Mar 2022', end: 'Present', desc: 'Dispense 120+ prescriptions daily with zero critical errors\nCounsel patients on dosage, side effects and storage\nProcess insurance claims and manage controlled stock' }, { role: 'Hospital Pharmacist', company: 'Beirut General Hospital', start: 'Jul 2020', end: 'Feb 2022', desc: 'Prepared ward stock and IV admixtures under supervision\nChecked prescriptions for interactions and allergies' } ], edu: [ { qual: 'Pharm.D \u2014 Doctor of Pharmacy', inst: 'Lebanese American University', year: '2020', desc: '' }, { qual: 'DOH Licence \u2014 Pharmacist', inst: 'Department of Health, Abu Dhabi', year: '2022', desc: '' } ] } },
+      { job: 'Lab Technician', accent: '#5b2a86', data: { name: 'Kevin Otieno', title: 'Medical Lab Technician', email: 'kevin.otieno@example.com', phone: '+971 5X XXX XXXX', location: 'Dubai, UAE', web: '', summary: 'Precise medical lab technician with 5 years of experience in haematology, biochemistry and phlebotomy. Careful with samples, calibration and documentation \u2014 quality results, on time.', skills: 'Phlebotomy, Haematology & Biochemistry Analysers, Sample Processing, Quality Control, Microscopy, LIS Data Entry, Infection Control, Equipment Calibration', langs: 'English, Swahili', exp: [ { role: 'Lab Technician', company: 'MediLab Diagnostics, Dubai', start: 'Apr 2022', end: 'Present', desc: 'Process 150+ samples daily across haematology and biochemistry\nRun daily QC and flag abnormal results to the pathologist\nCollect blood samples from adults and children' }, { role: 'Lab Technologist Assistant', company: 'Nairobi Hospital Laboratories', start: 'Jun 2020', end: 'Mar 2022', desc: 'Received, labelled and sorted patient samples\nPrepared reagents and maintained lab cleanliness' } ], edu: [ { qual: 'Diploma in Medical Laboratory Technology', inst: 'Kenya Medical Training College', year: '2020', desc: '' } ] } },
+      { job: 'Civil Engineer', accent: '#0f2a52', data: { name: 'Daniel Osei', title: 'Civil Engineer', email: 'daniel.osei@example.com', phone: '+971 5X XXX XXXX', location: 'Dubai, UAE', web: '', summary: 'Civil engineer with 7 years of experience in high-rise and infrastructure projects. Strong in site execution, structural supervision and QA/QC, with a record of delivering phases ahead of schedule.', skills: 'Site Execution, Structural Works, AutoCAD & Civil 3D, QA/QC Inspections, Quantity Surveying Support, Concrete & Steel Works, Method Statements, Health & Safety', langs: 'English, Twi', exp: [ { role: 'Site Civil Engineer', company: 'BuildRight Contracting LLC, Dubai', start: 'Jan 2021', end: 'Present', desc: 'Supervise structure works for a G+20 residential tower\nCheck reinforcement and formwork before every pour\nCoordinate subcontractors and close consultant NCRs on time' }, { role: 'Civil Engineer', company: 'Accra Infrastructure Ltd', start: 'Aug 2018', end: 'Dec 2020', desc: 'Supervised road drainage and culvert construction\nPrepared measurements and interim payment certificates' } ], edu: [ { qual: 'B.Sc \u2014 Civil Engineering', inst: 'Kwame Nkrumah University of Science & Technology', year: '2018', desc: '' } ] } },
+      { job: 'Customer Service Representative', accent: '#0e7c86', data: { name: 'Ayesha Khan', title: 'Customer Service Representative', email: 'ayesha.khan@example.com', phone: '+971 5X XXX XXXX', location: 'Sharjah, UAE', web: '', summary: 'Patient and solution-focused customer service representative with 4 years of call-centre and front-desk experience. I turn frustrated callers into satisfied customers by listening first and following through.', skills: 'Phone & Email Support, Live Chat, Complaint Resolution, CRM Systems, Ticket Management, Data Entry, Upselling, Team Collaboration', langs: 'English, Urdu, Hindi, Arabic (basic)', exp: [ { role: 'Customer Service Representative', company: 'ConnectCall Centre, Sharjah', start: 'Feb 2022', end: 'Present', desc: 'Handle 70+ calls and chats daily for a telecom client\nKeep a 94% first-contact resolution rate\nLog every case accurately in the CRM' }, { role: 'Customer Service Agent', company: 'Karachi Retail Helpline', start: 'May 2020', end: 'Jan 2022', desc: 'Answered product and delivery queries by phone and email\nEscalated and tracked complaints until resolved' } ], edu: [ { qual: 'B.A. \u2014 Mass Communication', inst: 'University of Karachi', year: '2020', desc: '' } ] } },
+      { job: 'Bank Clerk', accent: '#1e6b3a', data: { name: 'Rohan Perera', title: 'Bank Clerk / Teller', email: 'rohan.perera@example.com', phone: '+971 5X XXX XXXX', location: 'Dubai, UAE', web: '', summary: 'Accurate and trustworthy bank clerk with 4 years of teller and back-office experience. Fast cash handling, careful KYC checks and friendly service at the counter.', skills: 'Cash Handling & Teller Operations, KYC & Account Opening, Cheque Processing, Remittances, Core Banking Software, Customer Service, Record Keeping, AML Awareness', langs: 'English, Sinhala, Tamil', exp: [ { role: 'Bank Clerk (Teller)', company: 'Gulf Commercial Bank, Dubai', start: 'Mar 2022', end: 'Present', desc: 'Process deposits, withdrawals and remittances for 100+ customers daily\nBalance the till every day with zero shortages\nOpen accounts and complete KYC documentation' }, { role: 'Banking Assistant', company: 'Ceylon Finance PLC, Colombo', start: 'Jun 2020', end: 'Feb 2022', desc: 'Prepared loan files and verified customer documents\nHandled cheque clearing and data entry' } ], edu: [ { qual: 'Diploma in Banking & Finance', inst: 'Institute of Bankers of Sri Lanka', year: '2020', desc: '' } ] } },
+      { job: 'Fresher \u2014 Graduate', accent: '#8a6d1f', data: { name: 'Nithya Prakash', title: 'Business Graduate \u2014 Fresher', email: 'nithya.prakash@example.com', phone: '+91 98XXX XXXXX', location: 'Chennai, India', web: '', summary: 'Motivated business graduate seeking a first role in administration and operations. Strong in Excel and documentation, quick to learn new systems, and known for finishing what I start.', skills: 'MS Excel & Word, Data Entry, Documentation, Internet Research, Email Communication, Teamwork, Time Management, Quick Learner', langs: 'English, Tamil, Hindi (basic)', exp: [ { role: 'Administrative Intern', company: 'Chennai Chamber of Commerce', start: 'Jan 2025', end: 'Jun 2025', desc: 'Maintained member records and event registrations in Excel\nDrafted emails and minutes for weekly meetings\nHelped organise a 300-delegate business conference' }, { role: 'Volunteer \u2014 College Fest Coordinator', company: 'Sri Sai College of Arts & Science', start: 'Sep 2024', end: 'Feb 2025', desc: 'Coordinated a 25-member volunteer team\nManaged registrations and sponsor communication' } ], edu: [ { qual: 'BBA \u2014 Business Administration', inst: 'University of Madras', year: '2025', desc: 'Graduated with First Class honours' } ] } }
+    ];
 
     /* ----- page scaffolding ----- */
     var style = h('style');
@@ -2024,6 +2060,13 @@ function textDiff(a, b, opts) {
       + '.rb-grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}@media(max-width:560px){.rb-grid2{grid-template-columns:1fr}}'
       + '.rb-rm{background:none;border:0;color:#ff9c9c;cursor:pointer;font:inherit;font-size:0.85rem;font-weight:700;padding:8px 0 2px}'
       + '.rb-alt{background:#0d1526;color:#dbe3f5;border:1px solid #2a3757;box-shadow:none}'
+      + '.rb-sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(185px,1fr));gap:14px;margin-top:12px}'
+      + '.rb-scard{background:#0d1526;border:1px solid #2a3757;border-radius:12px;padding:10px}'
+      + '.rb-scard .rb-sheetbox{box-shadow:none;border:1px solid #d8dde6;border-radius:4px}'
+      + '.rb-sjob{color:#e9c883;font-weight:700;margin:10px 0 2px;font-size:0.98rem}'
+      + '.rb-sname{color:#ffffff;font-weight:600;font-size:0.92rem}'
+      + '.rb-sskills{color:#9aa7ba;font-size:0.8rem;margin:4px 0 10px;line-height:1.45}'
+      + '.rb-use{width:100%;margin:0}'
       + '#rbPrint{display:none}'
       + '@media print{@page{size:A4;margin:0}body>*:not(#rbPrint){display:none!important}#rbPrint{display:block!important;width:210mm;container-type:inline-size}#rbPrint .rb-sheet{height:auto;overflow:visible}*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}}';
     box.appendChild(style);
@@ -2064,6 +2107,9 @@ function textDiff(a, b, opts) {
     function syncAcc() { swBtns.forEach(function (x) { x.el.className = 'rb-sw' + (state.accent.toLowerCase() === x.c ? ' on' : ''); }); }
     syncTpl(); syncAcc();
 
+    var statusEl = h('p', { style: 'color:#9aa7ba;font-size:0.92rem;margin:0 0 12px' }, 'Fill in your details \u2014 your resume builds itself in the preview as you type, and your draft auto-saves in this browser only. Or scroll down to the sample resumes and start from one for your job.');
+    box.appendChild(statusEl);
+
     /* form + preview columns */
     var wrap = h('div', { 'class': 'rb-wrap' });
     var formCol = h('div');
@@ -2077,30 +2123,10 @@ function textDiff(a, b, opts) {
     function entIn(item, key) { var i = h('input', { type: 'text' }); i.value = item[key] || ''; i.addEventListener('input', function () { item[key] = i.value; render(); }); return i; }
     function entArea(item, key) { var t = h('textarea', { rows: '3' }); t.value = item[key] || ''; t.addEventListener('input', function () { item[key] = t.value; render(); }); return t; }
 
-    var sPersonal = sec('Your details');
-    sPersonal.appendChild(field('Full name', textIn('name')));
-    sPersonal.appendChild(field('Job title', textIn('title')));
-    var rowA = h('div', { 'class': 'rb-grid2' });
-    rowA.appendChild(field('Email', textIn('email', 'email')));
-    rowA.appendChild(field('Phone', textIn('phone', 'tel')));
-    sPersonal.appendChild(rowA);
-    var rowB = h('div', { 'class': 'rb-grid2' });
-    rowB.appendChild(field('Location', textIn('location')));
-    rowB.appendChild(field('Website / LinkedIn', textIn('web')));
-    sPersonal.appendChild(rowB);
-    formCol.appendChild(sPersonal);
-
-    var sSummary = sec('Professional summary');
-    sSummary.appendChild(field('Summary', areaIn('summary', 4)));
-    formCol.appendChild(sSummary);
-
-    var sExp = sec('Experience');
-    var expWrap = h('div');
-    sExp.appendChild(expWrap);
-    sExp.appendChild(btn('Add another job', function () { state.exp.push(blankExp()); buildExp(); render(); }));
-    formCol.appendChild(sExp);
+    var expWrapEl = null, eduWrapEl = null, photoThumb = null, photoName = null, photoRm = null;
     function buildExp() {
-      expWrap.innerHTML = '';
+      if (!expWrapEl) return;
+      expWrapEl.innerHTML = '';
       state.exp.forEach(function (e, idx) {
         var ed = h('div', { 'class': 'rb-entry' });
         ed.appendChild(h('div', { style: 'font-weight:700;color:#dbe3f5;font-size:0.9rem;margin-top:6px' }, 'Job ' + (idx + 1)));
@@ -2116,18 +2142,12 @@ function textDiff(a, b, opts) {
         var rm = h('button', { 'class': 'rb-rm', type: 'button' }, 'Remove this job');
         rm.addEventListener('click', function () { state.exp.splice(idx, 1); buildExp(); render(); });
         ed.appendChild(rm);
-        expWrap.appendChild(ed);
+        expWrapEl.appendChild(ed);
       });
     }
-    buildExp();
-
-    var sEdu = sec('Education');
-    var eduWrap = h('div');
-    sEdu.appendChild(eduWrap);
-    sEdu.appendChild(btn('Add another qualification', function () { state.edu.push(blankEdu()); buildEdu(); render(); }));
-    formCol.appendChild(sEdu);
     function buildEdu() {
-      eduWrap.innerHTML = '';
+      if (!eduWrapEl) return;
+      eduWrapEl.innerHTML = '';
       state.edu.forEach(function (e, idx) {
         var ed = h('div', { 'class': 'rb-entry' });
         ed.appendChild(h('div', { style: 'font-weight:700;color:#dbe3f5;font-size:0.9rem;margin-top:6px' }, 'Qualification ' + (idx + 1)));
@@ -2140,42 +2160,121 @@ function textDiff(a, b, opts) {
         var rm = h('button', { 'class': 'rb-rm', type: 'button' }, 'Remove this qualification');
         rm.addEventListener('click', function () { state.edu.splice(idx, 1); buildEdu(); render(); });
         ed.appendChild(rm);
-        eduWrap.appendChild(ed);
+        eduWrapEl.appendChild(ed);
       });
     }
-    buildEdu();
+    function syncPhoto() {
+      var has = !!state.photo;
+      if (photoThumb) { photoThumb.style.display = has ? 'block' : 'none'; if (has) photoThumb.src = state.photo; }
+      if (photoName) photoName.textContent = has ? 'Photo added \u2014 it shows on the Executive and Modern templates.' : 'Optional. Shown on the Executive and Modern templates. Never uploaded \u2014 it stays in your browser.';
+      if (photoRm) photoRm.style.display = has ? 'inline-block' : 'none';
+    }
+    function buildForm() {
+      formCol.innerHTML = '';
+      var sPersonal = sec('Your details');
+      sPersonal.appendChild(field('Full name', textIn('name')));
+      sPersonal.appendChild(field('Job title', textIn('title')));
+      var rowA = h('div', { 'class': 'rb-grid2' });
+      rowA.appendChild(field('Email', textIn('email', 'email')));
+      rowA.appendChild(field('Phone', textIn('phone', 'tel')));
+      sPersonal.appendChild(rowA);
+      var rowB = h('div', { 'class': 'rb-grid2' });
+      rowB.appendChild(field('Location', textIn('location')));
+      rowB.appendChild(field('Website / LinkedIn', textIn('web')));
+      sPersonal.appendChild(rowB);
+      var photoRow = h('div', { style: 'display:flex;gap:12px;align-items:center;margin-top:10px;flex-wrap:wrap' });
+      photoThumb = h('img', { alt: 'Your resume photo', style: 'display:none;width:52px;height:52px;border-radius:50%;object-fit:cover;border:2px solid #c9a227' });
+      photoRow.appendChild(photoThumb);
+      var photoCtl = h('div');
+      var photoIn = h('input', { type: 'file', accept: 'image/*', 'aria-label': 'Add your photo' });
+      photoIn.style.cssText = 'border:0;background:none;padding:0';
+      photoIn.addEventListener('change', function () {
+        var f = photoIn.files && photoIn.files[0];
+        if (!f) return;
+        var rd = new FileReader();
+        rd.onload = function () {
+          var img = new Image();
+          img.onload = function () {
+            var done = false;
+            try {
+              var max = 480, w = img.width || max, hh = img.height || max;
+              var sc = Math.min(1, max / Math.max(w, hh));
+              var cv = document.createElement('canvas');
+              cv.width = Math.max(1, Math.round(w * sc)); cv.height = Math.max(1, Math.round(hh * sc));
+              var cx = cv.getContext('2d');
+              if (cx) { cx.drawImage(img, 0, 0, cv.width, cv.height); state.photo = cv.toDataURL('image/jpeg', 0.85); done = true; }
+            } catch (err) {}
+            if (!done) state.photo = String(rd.result || '');
+            syncPhoto(); render();
+          };
+          img.onerror = function () { state.photo = String(rd.result || ''); syncPhoto(); render(); };
+          img.src = String(rd.result || '');
+        };
+        rd.readAsDataURL(f);
+      });
+      photoCtl.appendChild(photoIn);
+      photoName = h('div', { style: 'color:#9aa7ba;font-size:0.85rem;margin-top:4px' }, '');
+      photoCtl.appendChild(photoName);
+      photoRm = h('button', { 'class': 'rb-rm', type: 'button', style: 'display:none' }, 'Remove photo');
+      photoRm.addEventListener('click', function () { state.photo = ''; syncPhoto(); render(); });
+      photoCtl.appendChild(photoRm);
+      photoRow.appendChild(photoCtl);
+      sPersonal.appendChild(h('span', { 'class': 'rb-lab', style: 'margin-top:12px' }, 'Your photo (optional)'));
+      sPersonal.appendChild(photoRow);
+      formCol.appendChild(sPersonal);
 
-    var sSkills = sec('Skills & languages');
-    sSkills.appendChild(field('Skills (separated by commas)', textIn('skills')));
-    sSkills.appendChild(field('Languages (optional, separated by commas)', textIn('langs')));
-    formCol.appendChild(sSkills);
+      var sSummary = sec('Professional summary');
+      sSummary.appendChild(field('Summary', areaIn('summary', 4)));
+      formCol.appendChild(sSummary);
 
-    var actions = h('div', { style: 'margin:2px 0 6px' });
-    actions.appendChild(btn('Download PDF', doPrint));
-    var printB = h('button', { 'class': 'btn rb-alt', type: 'button' }, 'Print');
-    printB.addEventListener('click', doPrint);
-    actions.appendChild(printB);
-    var clearB = h('button', { 'class': 'btn rb-alt', type: 'button' }, 'Clear everything');
-    clearB.addEventListener('click', function () {
-      if (!window.confirm('Erase your whole resume draft from this browser?')) return;
-      try { localStorage.removeItem(LSKEY); } catch (e) {}
-      window.location.reload();
-    });
-    actions.appendChild(clearB);
-    formCol.appendChild(actions);
+      var sExp = sec('Experience');
+      expWrapEl = h('div');
+      sExp.appendChild(expWrapEl);
+      sExp.appendChild(btn('Add another job', function () { state.exp.push(blankExp()); buildExp(); render(); }));
+      formCol.appendChild(sExp);
+      buildExp();
 
-    pvCol.appendChild(h('span', { 'class': 'rb-lab' }, 'Live preview — A4'));
+      var sEdu = sec('Education');
+      eduWrapEl = h('div');
+      sEdu.appendChild(eduWrapEl);
+      sEdu.appendChild(btn('Add another qualification', function () { state.edu.push(blankEdu()); buildEdu(); render(); }));
+      formCol.appendChild(sEdu);
+      buildEdu();
+
+      var sSkills = sec('Skills & languages');
+      sSkills.appendChild(field('Skills (separated by commas)', textIn('skills')));
+      sSkills.appendChild(field('Languages (optional, separated by commas)', textIn('langs')));
+      formCol.appendChild(sSkills);
+
+      var actions = h('div', { style: 'margin:2px 0 6px' });
+      actions.appendChild(btn('Download PDF', doPrint));
+      var printB = h('button', { 'class': 'btn rb-alt', type: 'button' }, 'Print');
+      printB.addEventListener('click', doPrint);
+      actions.appendChild(printB);
+      var clearB = h('button', { 'class': 'btn rb-alt', type: 'button' }, 'Clear everything');
+      clearB.addEventListener('click', function () {
+        if (!window.confirm('Erase your whole resume draft from this browser?')) return;
+        try { localStorage.removeItem(LSKEY); } catch (e) {}
+        window.location.reload();
+      });
+      actions.appendChild(clearB);
+      formCol.appendChild(actions);
+      syncPhoto();
+    }
+    buildForm();
+
+    pvCol.appendChild(h('span', { 'class': 'rb-lab' }, 'Live preview \u2014 A4'));
     var sheetBox = h('div', { 'class': 'rb-sheetbox' });
     var sheetEl = h('div', { 'class': 'rb-sheet' });
     sheetBox.appendChild(sheetEl);
     pvCol.appendChild(sheetBox);
-    var hint = h('p', { style: 'display:none;color:#9aa7ba;font-size:0.9rem;margin-top:10px' }, 'Your resume is longer than one A4 page — the extra content will flow onto page 2 in the PDF.');
+    var hint = h('p', { style: 'display:none;color:#9aa7ba;font-size:0.9rem;margin-top:10px' }, 'Your resume is longer than one A4 page \u2014 the extra content will flow onto page 2 in the PDF.');
     pvCol.appendChild(hint);
 
     var saveT = null;
     function save() { try { localStorage.setItem(LSKEY, JSON.stringify(state)); } catch (e) {} }
     function render() {
-      var html = sheetHTML();
+      var html = sheetHTML(state);
       sheetEl.innerHTML = html;
       printSheet.innerHTML = '<div class="rb-sheet">' + html + '</div>';
       hint.style.display = sheetEl.scrollHeight > sheetEl.clientHeight + 4 ? 'block' : 'none';
@@ -2191,7 +2290,63 @@ function textDiff(a, b, opts) {
     }
     window.addEventListener('afterprint', function () { document.title = oldTitle; });
     render();
-    out.textContent = 'Fill in your details — your resume builds itself in the preview as you type, and your draft auto-saves in this browser only. When you tap Download PDF, choose \u201CSave as PDF\u201D in the print window.';
+
+    /* ----- samples section (below the builder) ----- */
+    var sWrap = h('div', { style: 'margin-top:30px' });
+    sWrap.appendChild(h('h2', { style: 'color:#ffffff;font-size:1.45rem;margin:0 0 6px' }, 'Sample resumes \u2014 ready-made for your job'));
+    sWrap.appendChild(h('p', { style: 'color:#9aa7ba;font-size:0.95rem;margin:0 0 6px;max-width:640px' }, 'Complete sample resumes for ' + SAMPLES.length + ' jobs. Every person below is fictional \u2014 search your job, tap \u201CUse this sample\u201D, then replace every detail with your own.'));
+    var searchLab = h('label', null, 'Search samples by job');
+    var searchIn = h('input', { type: 'search', 'aria-label': 'Search samples by job' });
+    searchLab.appendChild(searchIn);
+    searchLab.style.maxWidth = '420px';
+    sWrap.appendChild(searchLab);
+    var grid = h('div', { 'class': 'rb-sgrid' });
+    var noRes = h('p', { style: 'display:none;color:#9aa7ba;margin-top:12px' }, 'No sample matches that job yet \u2014 you can still build your resume from scratch above.');
+    var cards = [];
+    SAMPLES.forEach(function (sm) {
+      var card = h('div', { 'class': 'rb-scard' });
+      var mini = h('div', { 'class': 'rb-sheetbox' });
+      var miniSheet = h('div', { 'class': 'rb-sheet' });
+      var v = {};
+      for (var k in sm.data) v[k] = sm.data[k];
+      v.template = 'executive'; v.accent = sm.accent; v.photo = '';
+      miniSheet.innerHTML = sheetHTML(v);
+      mini.appendChild(miniSheet);
+      card.appendChild(mini);
+      card.appendChild(h('div', { 'class': 'rb-sjob' }, sm.job));
+      card.appendChild(h('div', { 'class': 'rb-sname' }, sm.data.name));
+      card.appendChild(h('div', { 'class': 'rb-sskills' }, sm.data.skills.split(',').slice(0, 4).join(' \u00B7 ')));
+      var use = h('button', { 'class': 'btn rb-use', type: 'button' }, 'Use this sample');
+      use.addEventListener('click', function () { loadSample(sm); });
+      card.appendChild(use);
+      grid.appendChild(card);
+      cards.push({ el: card, hay: (sm.job + ' ' + sm.data.name + ' ' + sm.data.title + ' ' + sm.data.skills).toLowerCase() });
+    });
+    sWrap.appendChild(grid);
+    sWrap.appendChild(noRes);
+    box.appendChild(sWrap);
+    searchIn.addEventListener('input', function () {
+      var q = searchIn.value.trim().toLowerCase(), shown = 0;
+      cards.forEach(function (c) {
+        var on = !q || c.hay.indexOf(q) !== -1;
+        c.el.style.display = on ? '' : 'none';
+        if (on) shown++;
+      });
+      noRes.style.display = shown ? 'none' : 'block';
+    });
+    function loadSample(sm) {
+      var d = JSON.parse(JSON.stringify(sm.data));
+      ['name', 'title', 'email', 'phone', 'location', 'web', 'summary', 'skills', 'langs'].forEach(function (k) { state[k] = d[k] || ''; });
+      state.exp = (d.exp && d.exp.length) ? d.exp : [blankExp()];
+      state.edu = (d.edu && d.edu.length) ? d.edu : [blankEdu()];
+      if (sm.accent) { state.accent = sm.accent; colorIn.value = sm.accent; syncAcc(); }
+      buildForm();
+      render();
+      statusEl.textContent = 'Sample loaded: ' + sm.job + ' (' + sm.data.name + '). This person is fictional \u2014 now replace every detail with your own.';
+      if (box.scrollIntoView) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      window.scrollTo(0, Math.max(0, box.getBoundingClientRect().top + window.pageYOffset - 90));
+    }
+    out.textContent = 'Everything you type \u2014 including your photo \u2014 stays in this browser only. Nothing is uploaded, ever.';
   }
   function tCoverLetter(box) {
     var out = res(box);
