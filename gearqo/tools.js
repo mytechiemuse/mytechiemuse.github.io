@@ -1880,17 +1880,17 @@ function textDiff(a, b, opts) {
     function descHTML(desc, color) {
       var lines = String(desc || '').split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
       if (!lines.length) return '';
-      if (lines.length === 1) return '<p style="margin:0.9cqw 0 0;font-size:1.92cqw;line-height:1.55;color:' + color + '">' + esc(lines[0].replace(/^[•\-*]\s*/, '')) + '</p>';
+      if (lines.length === 1) return '<p style="margin:0.9cqw 0 0;font-size:1.88cqw;line-height:1.5;color:' + color + '">' + esc(lines[0].replace(/^[•\-*]\s*/, '')) + '</p>';
       var s = '<ul style="margin:0.9cqw 0 0;padding:0;list-style:none">';
-      lines.forEach(function (l) { s += '<li style="font-size:1.92cqw;line-height:1.55;color:' + color + ';padding-left:2.8cqw;text-indent:-2.8cqw">•&ensp;' + esc(l.replace(/^[•\-*]\s*/, '')) + '</li>'; });
+      lines.forEach(function (l) { s += '<li style="font-size:1.88cqw;line-height:1.5;color:' + color + ';padding-left:2.8cqw;text-indent:-2.8cqw">•&ensp;' + esc(l.replace(/^[•\-*]\s*/, '')) + '</li>'; });
       return s + '</ul>';
     }
 
     /* ----- sheet renderers (sizes in cqw: 100cqw = A4 width) ----- */
     function sheetExecutive(d) {
       var A = d.accent, GOLD = '#c9a227';
-      var s = '<div style="background:#ffffff;color:#1d2733;font-family:Georgia,\'Times New Roman\',serif;width:100%;height:100%;box-sizing:border-box;padding:0 7cqw 6.5cqw">';
-      s += '<div style="background:' + A + ';margin:0 -7cqw;padding:5.4cqw 7cqw 4.6cqw">';
+      var s = '<div style="background:#ffffff;color:#1d2733;font-family:Georgia,\'Times New Roman\',serif;width:100%;height:100%;box-sizing:border-box;padding:0 7cqw 5.2cqw">';
+      s += '<div style="background:' + A + ';margin:0 -7cqw;padding:4.8cqw 7cqw 4cqw">';
       s += '<div style="display:flex;justify-content:space-between;align-items:center;gap:4cqw"><div style="min-width:0">';
       s += '<div style="font-size:4.5cqw;line-height:1.15;color:#ffffff;font-weight:700;letter-spacing:0.03em">' + (d.name.trim() ? esc(d.name) : '<span style="opacity:0.55">Your Name</span>') + '</div>';
       if (d.title.trim()) s += '<div style="font-size:2.1cqw;color:#e9c883;margin-top:1.3cqw;letter-spacing:0.22em;text-transform:uppercase;font-family:Arial,sans-serif;font-weight:700">' + esc(d.title) + '</div>';
@@ -1899,14 +1899,14 @@ function textDiff(a, b, opts) {
       s += '</div>';
       if (d.photo) s += '<img src="' + esc(d.photo) + '" alt="" style="width:16.5cqw;height:16.5cqw;object-fit:cover;border-radius:50%;border:0.55cqw solid ' + GOLD + ';flex:none">';
       s += '</div></div>';
-      function head(t) { return '<div style="font-size:2.2cqw;letter-spacing:0.18em;text-transform:uppercase;color:' + A + ';border-bottom:0.32cqw solid ' + GOLD + ';padding-bottom:0.9cqw;margin:4.4cqw 0 2.2cqw;font-weight:700">' + t + '</div>'; }
-      if (d.summary.trim()) s += head('Profile') + '<p style="margin:0;font-size:1.95cqw;line-height:1.6">' + esc(d.summary).replace(/\n/g, '<br>') + '</p>';
+      function head(t) { return '<div style="font-size:2.2cqw;letter-spacing:0.18em;text-transform:uppercase;color:' + A + ';border-bottom:0.32cqw solid ' + GOLD + ';padding-bottom:0.9cqw;margin:3.6cqw 0 1.9cqw;font-weight:700">' + t + '</div>'; }
+      if (d.summary.trim()) s += head('Profile') + '<p style="margin:0;font-size:1.9cqw;line-height:1.5">' + esc(d.summary).replace(/\n/g, '<br>') + '</p>';
       var exps = d.exp.filter(expFilled);
       if (exps.length) {
         s += head('Experience');
         exps.forEach(function (e) {
-          s += '<div style="margin-bottom:3.2cqw"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:3cqw"><span style="font-size:2.1cqw;font-weight:700">' + esc(e.role) + '</span><span style="font-size:1.75cqw;color:#5c6a7a;white-space:nowrap;font-family:Arial,sans-serif">' + esc(datesOf(e)) + '</span></div>';
-          if ((e.company || '').trim()) s += '<div style="font-size:1.95cqw;color:' + A + ';font-style:italic;margin-top:0.4cqw">' + esc(e.company) + '</div>';
+          s += '<div style="margin-bottom:2.2cqw"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:3cqw"><span style="font-size:2.1cqw;font-weight:700">' + esc(e.role) + '</span><span style="font-size:1.75cqw;color:#5c6a7a;white-space:nowrap;font-family:Arial,sans-serif">' + esc(datesOf(e)) + '</span></div>';
+          if ((e.company || '').trim()) s += '<div style="font-size:1.9cqw;color:' + A + ';font-style:italic;margin-top:0.4cqw">' + esc(e.company) + '</div>';
           s += descHTML(e.desc, '#2a3644') + '</div>';
         });
       }
@@ -1914,33 +1914,33 @@ function textDiff(a, b, opts) {
       if (edus.length) {
         s += head('Education');
         edus.forEach(function (e) {
-          s += '<div style="margin-bottom:2.6cqw"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:3cqw"><span style="font-size:2.05cqw;font-weight:700">' + esc(e.qual) + '</span><span style="font-size:1.75cqw;color:#5c6a7a;white-space:nowrap;font-family:Arial,sans-serif">' + esc(e.year) + '</span></div>';
-          if ((e.inst || '').trim()) s += '<div style="font-size:1.95cqw;font-style:italic;color:#2a3644;margin-top:0.4cqw">' + esc(e.inst) + '</div>';
+          s += '<div style="margin-bottom:2.2cqw"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:3cqw"><span style="font-size:2.05cqw;font-weight:700">' + esc(e.qual) + '</span><span style="font-size:1.75cqw;color:#5c6a7a;white-space:nowrap;font-family:Arial,sans-serif">' + esc(e.year) + '</span></div>';
+          if ((e.inst || '').trim()) s += '<div style="font-size:1.9cqw;font-style:italic;color:#2a3644;margin-top:0.4cqw">' + esc(e.inst) + '</div>';
           s += descHTML(e.desc, '#2a3644') + '</div>';
         });
       }
       var sk = listOf(d.skills);
-      if (sk.length) s += head('Skills') + '<p style="margin:0;font-size:1.95cqw;line-height:1.65">' + sk.map(esc).join('&nbsp;&nbsp;·&nbsp;&nbsp;') + '</p>';
+      if (sk.length) s += head('Skills') + '<p style="margin:0;font-size:1.9cqw;line-height:1.58">' + sk.map(esc).join('&nbsp;&nbsp;·&nbsp;&nbsp;') + '</p>';
       var lg = listOf(d.langs);
-      if (lg.length) s += head('Languages') + '<p style="margin:0;font-size:1.95cqw;line-height:1.65">' + lg.map(esc).join(', ') + '</p>';
-      if (!hasContent(d)) s += '<p style="margin-top:6cqw;font-size:1.95cqw;color:#98a4b3;font-family:Arial,sans-serif;text-align:center">Your resume will appear here as you type.</p>';
+      if (lg.length) s += head('Languages') + '<p style="margin:0;font-size:1.9cqw;line-height:1.58">' + lg.map(esc).join(', ') + '</p>';
+      if (!hasContent(d)) s += '<p style="margin-top:6cqw;font-size:1.9cqw;color:#98a4b3;font-family:Arial,sans-serif;text-align:center">Your resume will appear here as you type.</p>';
       return s + '</div>';
     }
     function sheetMinimal(d) {
       var A = d.accent;
-      var s = '<div style="background:#ffffff;color:#14181d;font-family:Arial,Helvetica,sans-serif;width:100%;height:100%;box-sizing:border-box;padding:6.5cqw 7cqw">';
+      var s = '<div style="background:#ffffff;color:#14181d;font-family:Arial,Helvetica,sans-serif;width:100%;height:100%;box-sizing:border-box;padding:5.4cqw 7cqw">';
       s += '<div style="font-size:4.4cqw;line-height:1.15;font-weight:700;letter-spacing:-0.01em">' + (d.name.trim() ? esc(d.name) : '<span style="color:#a7b0ba">Your Name</span>') + '</div>';
       if (d.title.trim()) s += '<div style="font-size:2.05cqw;color:#4a5560;margin-top:1.1cqw">' + esc(d.title) + '</div>';
       var cp = contactParts(d);
       s += '<div style="font-size:1.8cqw;color:#55606b;padding:2.2cqw 0 2.6cqw;border-bottom:0.3cqw solid ' + A + '">' + (cp.length ? cp.map(esc).join('&nbsp;&nbsp;·&nbsp;&nbsp;') : '&nbsp;') + '</div>';
-      function head(t) { return '<div style="font-size:1.95cqw;letter-spacing:0.22em;text-transform:uppercase;font-weight:700;color:#14181d;border-bottom:0.14cqw solid #e2e6ea;padding-bottom:0.8cqw;margin:4.2cqw 0 2.1cqw">' + t + '</div>'; }
-      if (d.summary.trim()) s += head('Profile') + '<p style="margin:0;font-size:1.95cqw;line-height:1.6;color:#232a31">' + esc(d.summary).replace(/\n/g, '<br>') + '</p>';
+      function head(t) { return '<div style="font-size:1.9cqw;letter-spacing:0.22em;text-transform:uppercase;font-weight:700;color:#14181d;border-bottom:0.14cqw solid #e2e6ea;padding-bottom:0.8cqw;margin:3.5cqw 0 1.8cqw">' + t + '</div>'; }
+      if (d.summary.trim()) s += head('Profile') + '<p style="margin:0;font-size:1.9cqw;line-height:1.5;color:#232a31">' + esc(d.summary).replace(/\n/g, '<br>') + '</p>';
       var exps = d.exp.filter(expFilled);
       if (exps.length) {
         s += head('Experience');
         exps.forEach(function (e) {
-          s += '<div style="margin-bottom:3cqw"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:3cqw"><span style="font-size:2.05cqw;font-weight:700">' + esc(e.role) + '</span><span style="font-size:1.75cqw;color:#6a7683;white-space:nowrap">' + esc(datesOf(e)) + '</span></div>';
-          if ((e.company || '').trim()) s += '<div style="font-size:1.95cqw;color:#3c4652;margin-top:0.4cqw">' + esc(e.company) + '</div>';
+          s += '<div style="margin-bottom:2.5cqw"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:3cqw"><span style="font-size:2.05cqw;font-weight:700">' + esc(e.role) + '</span><span style="font-size:1.75cqw;color:#6a7683;white-space:nowrap">' + esc(datesOf(e)) + '</span></div>';
+          if ((e.company || '').trim()) s += '<div style="font-size:1.9cqw;color:#3c4652;margin-top:0.4cqw">' + esc(e.company) + '</div>';
           s += descHTML(e.desc, '#232a31') + '</div>';
         });
       }
@@ -1948,16 +1948,16 @@ function textDiff(a, b, opts) {
       if (edus.length) {
         s += head('Education');
         edus.forEach(function (e) {
-          s += '<div style="margin-bottom:2.6cqw"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:3cqw"><span style="font-size:2cqw;font-weight:700">' + esc(e.qual) + '</span><span style="font-size:1.75cqw;color:#6a7683;white-space:nowrap">' + esc(e.year) + '</span></div>';
-          if ((e.inst || '').trim()) s += '<div style="font-size:1.95cqw;color:#3c4652;margin-top:0.4cqw">' + esc(e.inst) + '</div>';
+          s += '<div style="margin-bottom:2.2cqw"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:3cqw"><span style="font-size:2cqw;font-weight:700">' + esc(e.qual) + '</span><span style="font-size:1.75cqw;color:#6a7683;white-space:nowrap">' + esc(e.year) + '</span></div>';
+          if ((e.inst || '').trim()) s += '<div style="font-size:1.9cqw;color:#3c4652;margin-top:0.4cqw">' + esc(e.inst) + '</div>';
           s += descHTML(e.desc, '#232a31') + '</div>';
         });
       }
       var sk = listOf(d.skills);
-      if (sk.length) s += head('Skills') + '<p style="margin:0;font-size:1.95cqw;line-height:1.65;color:#232a31">' + sk.map(esc).join(', ') + '</p>';
+      if (sk.length) s += head('Skills') + '<p style="margin:0;font-size:1.9cqw;line-height:1.58;color:#232a31">' + sk.map(esc).join(', ') + '</p>';
       var lg = listOf(d.langs);
-      if (lg.length) s += head('Languages') + '<p style="margin:0;font-size:1.95cqw;line-height:1.65;color:#232a31">' + lg.map(esc).join(', ') + '</p>';
-      if (!hasContent(d)) s += '<p style="margin-top:6cqw;font-size:1.95cqw;color:#a7b0ba;text-align:center">Your resume will appear here as you type.</p>';
+      if (lg.length) s += head('Languages') + '<p style="margin:0;font-size:1.9cqw;line-height:1.58;color:#232a31">' + lg.map(esc).join(', ') + '</p>';
+      if (!hasContent(d)) s += '<p style="margin-top:6cqw;font-size:1.9cqw;color:#a7b0ba;text-align:center">Your resume will appear here as you type.</p>';
       return s + '</div>';
     }
     function sheetModern(d) {
@@ -1966,8 +1966,8 @@ function textDiff(a, b, opts) {
       var cp = contactParts(d);
       var sk = listOf(d.skills);
       var lg = listOf(d.langs);
-      s += '<div style="width:30%;background:' + A + ';color:#ffffff;padding:6cqw 3.4cqw;box-sizing:border-box">';
-      function sideHead(t, first) { return '<div style="font-size:1.95cqw;letter-spacing:0.16em;text-transform:uppercase;font-weight:700;border-bottom:0.25cqw solid rgba(255,255,255,0.45);padding-bottom:0.9cqw;margin:' + (first ? '0' : '4.6cqw') + ' 0 2.1cqw">' + t + '</div>'; }
+      s += '<div style="width:30%;background:' + A + ';color:#ffffff;padding:5.2cqw 3.4cqw;box-sizing:border-box">';
+      function sideHead(t, first) { return '<div style="font-size:1.9cqw;letter-spacing:0.16em;text-transform:uppercase;font-weight:700;border-bottom:0.25cqw solid rgba(255,255,255,0.45);padding-bottom:0.9cqw;margin:' + (first ? '0' : '3.8cqw') + ' 0 2.1cqw">' + t + '</div>'; }
       if (d.photo) s += '<img src="' + esc(d.photo) + '" alt="" style="width:15cqw;height:15cqw;border-radius:50%;object-fit:cover;display:block;margin:0 auto 3.6cqw;border:0.5cqw solid rgba(255,255,255,0.55)">';
       s += sideHead('Contact', true);
       if (cp.length) cp.forEach(function (p) { s += '<div style="font-size:1.78cqw;line-height:1.5;margin-bottom:1.1cqw;overflow-wrap:anywhere">' + esc(p) + '</div>'; });
@@ -1982,17 +1982,17 @@ function textDiff(a, b, opts) {
         lg.forEach(function (x) { s += '<div style="font-size:1.85cqw;line-height:1.5;margin-bottom:0.8cqw">' + esc(x) + '</div>'; });
       }
       s += '</div>';
-      s += '<div style="flex:1;padding:6cqw 5.2cqw;box-sizing:border-box;min-width:0">';
+      s += '<div style="flex:1;padding:5.2cqw 5.2cqw;box-sizing:border-box;min-width:0">';
       s += '<div style="font-size:4.1cqw;line-height:1.15;font-weight:700;color:#152030">' + (d.name.trim() ? esc(d.name) : '<span style="color:#a7b0ba">Your Name</span>') + '</div>';
       if (d.title.trim()) s += '<div style="font-size:2.1cqw;color:' + A + ';margin-top:1.1cqw;font-weight:600">' + esc(d.title) + '</div>';
-      function head(t) { return '<div style="font-size:2.05cqw;letter-spacing:0.14em;text-transform:uppercase;font-weight:700;color:' + A + ';border-bottom:0.28cqw solid ' + A + ';padding-bottom:0.8cqw;margin:4.2cqw 0 2.1cqw">' + t + '</div>'; }
-      if (d.summary.trim()) s += head('Profile') + '<p style="margin:0;font-size:1.95cqw;line-height:1.6">' + esc(d.summary).replace(/\n/g, '<br>') + '</p>';
+      function head(t) { return '<div style="font-size:2.05cqw;letter-spacing:0.14em;text-transform:uppercase;font-weight:700;color:' + A + ';border-bottom:0.28cqw solid ' + A + ';padding-bottom:0.8cqw;margin:3.5cqw 0 1.8cqw">' + t + '</div>'; }
+      if (d.summary.trim()) s += head('Profile') + '<p style="margin:0;font-size:1.9cqw;line-height:1.5">' + esc(d.summary).replace(/\n/g, '<br>') + '</p>';
       var exps = d.exp.filter(expFilled);
       if (exps.length) {
         s += head('Experience');
         exps.forEach(function (e) {
-          s += '<div style="margin-bottom:3cqw"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:3cqw"><span style="font-size:2.05cqw;font-weight:700">' + esc(e.role) + '</span><span style="font-size:1.72cqw;color:#5c6a7a;white-space:nowrap">' + esc(datesOf(e)) + '</span></div>';
-          if ((e.company || '').trim()) s += '<div style="font-size:1.95cqw;color:' + A + ';margin-top:0.4cqw;font-weight:600">' + esc(e.company) + '</div>';
+          s += '<div style="margin-bottom:2.5cqw"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:3cqw"><span style="font-size:2.05cqw;font-weight:700">' + esc(e.role) + '</span><span style="font-size:1.72cqw;color:#5c6a7a;white-space:nowrap">' + esc(datesOf(e)) + '</span></div>';
+          if ((e.company || '').trim()) s += '<div style="font-size:1.9cqw;color:' + A + ';margin-top:0.4cqw;font-weight:600">' + esc(e.company) + '</div>';
           s += descHTML(e.desc, '#2a3644') + '</div>';
         });
       }
@@ -2000,12 +2000,12 @@ function textDiff(a, b, opts) {
       if (edus.length) {
         s += head('Education');
         edus.forEach(function (e) {
-          s += '<div style="margin-bottom:2.6cqw"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:3cqw"><span style="font-size:2cqw;font-weight:700">' + esc(e.qual) + '</span><span style="font-size:1.72cqw;color:#5c6a7a;white-space:nowrap">' + esc(e.year) + '</span></div>';
-          if ((e.inst || '').trim()) s += '<div style="font-size:1.95cqw;color:#2a3644;margin-top:0.4cqw">' + esc(e.inst) + '</div>';
+          s += '<div style="margin-bottom:2.2cqw"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:3cqw"><span style="font-size:2cqw;font-weight:700">' + esc(e.qual) + '</span><span style="font-size:1.72cqw;color:#5c6a7a;white-space:nowrap">' + esc(e.year) + '</span></div>';
+          if ((e.inst || '').trim()) s += '<div style="font-size:1.9cqw;color:#2a3644;margin-top:0.4cqw">' + esc(e.inst) + '</div>';
           s += descHTML(e.desc, '#2a3644') + '</div>';
         });
       }
-      if (!hasContent(d)) s += '<p style="margin-top:6cqw;font-size:1.95cqw;color:#98a4b3;text-align:center">Your resume will appear here as you type.</p>';
+      if (!hasContent(d)) s += '<p style="margin-top:6cqw;font-size:1.9cqw;color:#98a4b3;text-align:center">Your resume will appear here as you type.</p>';
       return s + '</div></div>';
     }
     function sheetHTML(d) { return d.template === 'minimal' ? sheetMinimal(d) : d.template === 'modern' ? sheetModern(d) : sheetExecutive(d); }
@@ -2068,7 +2068,7 @@ function textDiff(a, b, opts) {
       + '.rb-sskills{color:#9aa7ba;font-size:0.8rem;margin:4px 0 10px;line-height:1.45}'
       + '.rb-use{width:100%;margin:0}'
       + '#rbPrint{display:none}'
-      + '@media print{@page{size:A4;margin:0}body>*:not(#rbPrint){display:none!important}#rbPrint{display:block!important;width:210mm;container-type:inline-size}#rbPrint .rb-sheet{height:auto;overflow:visible}*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}}';
+      + '@media print{@page{size:A4;margin:0}body>*:not(#rbPrint){display:none!important}#rbPrint{display:block!important;width:210mm;container-type:inline-size;zoom:0.96}#rbPrint .rb-sheet{height:auto;overflow:visible}*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}}';
     box.appendChild(style);
 
     var printSheet = document.getElementById('rbPrint');
